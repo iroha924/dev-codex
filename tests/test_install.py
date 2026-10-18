@@ -554,6 +554,7 @@ INVARIANTS = (
     "approval-before-send",
     "scope-change-needs-go",
     "edit-the-real-path",
+    "temp-cleanup-needs-approval",
     "plain-terms",
     "action-sha-pin",
     "untrusted-trigger-no-secrets",
@@ -565,8 +566,9 @@ INVARIANTS = (
 # 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
 # 2026-10-18 に、戻しにくい領域の変更は Go の前に grill で詰める、を足した。skill の説明文だけだと、
 # Codex が関係すると判断しなければ読まれないため（持ち主の判断）。
-CODEX_MAX_LINES = 91
-CODEX_MAX_BYTES = 10105
+# 一時データは作成時から所有するセッションを区別し、別セッションを巻き込む削除を防ぐ必要がある。
+CODEX_MAX_LINES = 97
+CODEX_MAX_BYTES = 10825
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # 相対リンク。`[x](path "title")` のタイトルと、囲みの <> を取り除く。
