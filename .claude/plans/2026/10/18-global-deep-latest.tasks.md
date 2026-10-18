@@ -22,13 +22,14 @@ base: main
 
 `$deep-latest` で、実行したリポジトリの Codex の設定を突き合わせられるようになる。dev-claude の tasks の T03 までを終えてから始める（スクリプトの元になる）。
 
-- [ ] T01: `skills/deep-latest/` を足す（スクリプト、SKILL.md、`agents/openai.yaml`）とテスト
+- [x] T01: `skills/deep-latest/` を足す（スクリプト、SKILL.md、`agents/openai.yaml`）とテスト
   - 種別: 追加
   - 計画: S1, S2
   - 依存: なし
   - 変更: `skills/deep-latest/`、`tests/test_scripts.py`
   - 完了条件: `python3 tests/test_install.py && python3 tests/test_scripts.py` → どちらも OK
   - コミット: `feat(deep-latest): 実行したリポジトリの Codex の設定を公式アップデートと突き合わせる skill を足す`
+  - 結果: `python3 tests/test_install.py && python3 tests/test_scripts.py` → 36 tests OK と 41 tests OK（写した FetchUpdatesTest・CodexCliTagsTest・RepoStateTest・TargetsTest を含む）
 
 - [ ] T02: README に skill と記録の場所、dev-com へ写すことを書く
   - 種別: 追加
