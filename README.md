@@ -59,11 +59,37 @@ Codex のバージョンは文書に書かない（常に最新に追従する�
 
 ```
 AGENTS.md          規範（~/.codex/AGENTS.md の元）
-agents/            custom agent（researcher、prose-reviewer）
+agents/            custom agent（researcher、prose-reviewer、design-challenger）
 skills/            skill
+evals/             session-search と session-report の評価（モデルを呼ぶものは手で流す）
 install.py         配る
 githooks/          install.py が生成する git hook
-tests/             install.py と規範の検査
+tests/             install.py・規範・スクリプトの検査
+```
+
+| skill | いつ使うか |
+| --- | --- |
+| `agent-config` | Codex の設定を評価・変更するとき。この README を先に読む |
+| `code-comments` | コードのコメントを書く・直すとき |
+| `review-triage` | 受け取ったレビューの指摘の採否を決めるとき |
+| `root-cause` | git bisect で原因のコミットを探すとき |
+| `writing-quality` | 人に読まれる文章を書く・直す・レビューするとき |
+| `grill` | 要件や設計を `design-challenger` と議論して詰めるとき。`$grill` と名前で呼んだときだけ |
+| `prompt-lint` | プロンプトのファイル（md / txt / json / jsonl）を直した後の機械の検査 |
+| `session-search` | 過去の Codex の会話の中身を聞かれたとき |
+| `session-report` | 1 つの会話（と 1 週間分）のレポートを HTML にするとき |
+
+テストは `python3 tests/test_install.py` と `python3 tests/test_scripts.py` を commit の前に hook が流し、`tests/test_session_search.py` と `tests/test_session_report.py` は時間がかかるので CI でだけ流す（手元では `python3.14` で流す）。
+
+### 会話の検索の索引
+
+session-search と session-report は `~/.local/share/dev-codex/` に索引とレポートを置く（`DEV_CODEX_DATA` で変えられる）。Codex の記録は 9 日より古いものが `.jsonl.zst` に圧縮されるので、`python3.14` で流す（`compression.zstd` を使う）。3.14 でない Python で流すと、圧縮された記録は「読めなかった」と数えるだけで、3.14 で流し直すと読み直す。
+
+索引は作業フォルダの外にあるので、Codex のサンドボックスからは書けないことがある。そのときは前の索引で検索し、「索引を更新できなかった」と出る。書けるようにするには、`~/.codex/config.toml` に足す。
+
+```toml
+[sandbox_workspace_write]
+writable_roots = ["/Users/<ユーザー名>/.local/share/dev-codex"]
 ```
 
 ## 規範の書き方
@@ -79,6 +105,7 @@ tests/             install.py と規範の検査
 | --- | --- |
 | `prose-reviewer` | 文脈の分離。自分の下書きを自分で新鮮な目では読めない。`writing-quality` の Step 5 段 2 が使う |
 | `researcher` | 外部の一次情報を大量に読み、結論だけを返す |
+| `design-challenger` | `grill` の議論の相手。叩き台を作った側の考えを知らない文脈で反論する |
 
 2026-09-21 に、記録から起動回数を数えて役を絞った（382 session 中、ほかの役の起動は 0 回）。**構造を足すと、その構造を使った記録が残り、それが必要だった証拠に見える。**
 
@@ -110,3 +137,28 @@ tests/             install.py と規範の検査
 ### 規範を Claude と共有する
 
 2026-09-22 に Claude と Codex の規範を 1 本の共有コアにし、2026-09-23 にホスト別の 2 本へ分けた。Claude は `paths` 付きの rule で条件ロードでき、Codex はできないので、載せ方が違う。2026-10-18 に設定集そのものを分けた（Claude は dev-claude）。同じ規範を両方に書いているが、突き合わせる検査は置かない。
+
+## dev-com から取り込んだもの
+
+dev-com（会社の PC の Codex の設定集）で直したものを、ここへ選んで取り込む。dev-com が変わったら、表の「確かめた commit」からの差分を見て、取り込むか、見送る理由を書いてから commit を進める。
+
+```bash
+git -C ~/Projects/dev-com diff <確かめた commit>..main -- <dev-com のパス>
+```
+
+| ここのパス | dev-com のパス | 確かめた commit | 個人用に変えたところ |
+| --- | --- | --- | --- |
+| `skills/code-comments/` | `skills/code-comments/` | 70720c7 | 推奨の設定を外した。プロンプトのファイルの除外を外した |
+| `skills/review-triage/` | `skills/review-triage/` | 70720c7 | ADO のスレッドを GitHub の PR に、Work Item を issue にした。推奨の設定を外した |
+| `skills/root-cause/` | `skills/root-cause/` | 70720c7 | PowerShell の判定を bash に、Windows の注意を外した。推奨の設定を外した |
+| `skills/writing-quality/` | `skills/writing-quality/` | 70720c7 | ADO・Teams・Work Item・手順書を GitHub・Slack・issue・リリースノートに戻した。PR を作る例外（Go を出した依頼）を残した。`evals/` はこちらにだけある |
+| `skills/grill/` | `skills/grill/` | 70720c7 | Work Item を issue にした。推奨の設定と `reasoning_effort` を外した |
+| `agents/design-challenger.toml` | `agents/design-challenger.toml` | 70720c7 | ADO と社内の固有名の扱いを外した |
+| `skills/prompt-lint/` | `skills/prompt-lint/` | 70720c7 | 起動を bash に、prompt-regression への案内を外した。推奨の設定を外した |
+| `skills/session-search/` | `skills/session-search/` | 70720c7 | 圧縮された記録を読む（`read_rollout_bytes`、`zstd_available`、読み直しの条件）。setup を 3.14 に。保存先と環境変数を `dev-codex` に |
+| `skills/session-report/` | `skills/session-report/` | 70720c7 | 文言と既定の保存先。推奨の設定を外した |
+| `evals/session-search/`、`evals/session-report/` | 同じ | 70720c7 | 名前を `dev-codex` に |
+| `tests/test_session_search.py`、`tests/test_session_report.py` | 同じ | 70720c7 | 圧縮された記録のテストを足した |
+| `tests/test_scripts.py` | `tests/test_scripts.py` | 70720c7 | prompt-lint の分だけ |
+
+取り込まないと決めたもの: ADO の業務の skill（ado、sprint-report、work-item-ready、pr-evidence-pack、pr-review-assist、ci-failure-triage、pipeline-change-check、incident-report）、prompt-regression と python-change-check（要るプロジェクトが出たら）、change-risk-reviewer と incident-evidence-analyst（重なるレビューが無いか、障害のログを読む用事が出たら）、利用状況のフックと、モデルと effort の案内（個人ではそのときの既定の良いモデルを使う）。

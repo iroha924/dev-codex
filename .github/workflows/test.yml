@@ -11,13 +11,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # HookTest が clone と worktree を作るので、履歴を全部取る
           fetch-depth: 0
+      # 圧縮された記録を読む compression.zstd は Python 3.14 から
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.14"
       # githooks/pre-commit が commit の前に流すのと同じ検査
-      - run: python3 tests/test_install.py
-      - run: python3 tests/test_scripts.py
+      - run: python tests/test_install.py
+      - run: python tests/test_scripts.py
+      # 時間がかかるので pre-commit では流さない
+      - run: python tests/test_session_search.py
+      - run: python tests/test_session_report.py

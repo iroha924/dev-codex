@@ -633,6 +633,15 @@ UNCOMMON_TERMS = {
     # 単体の「語」（2026-09-28、持ち主の指示: 検索語ではなく検索ワード）
     r"(?<![本英単言用逐敬物主述類熟国母約])語(?![彙調り尾句学])": "ワード / 言葉 / 単語",
 }
+# dev-com から写したまま持つもの。言葉と版の番号の検査を当てない。直すと dev-com との差分が増え、
+# 取り込むときに差分を読みにくくなる（README「dev-com から取り込んだもの」）。
+IMPORTED = (
+    "evals/",
+    "skills/session-search/",
+    "skills/session-report/",
+    "tests/test_session_search.py",
+    "tests/test_session_report.py",
+)
 TEXT_SUFFIXES = {".md", ".py", ".toml", ".json", ".mjs", ".js", ".sh", ".yml", ".yaml", ".html", ""}
 
 
@@ -654,6 +663,8 @@ def text_files() -> list[Path]:
     out = []
     for path in sorted(candidates):
         if set(path.relative_to(install.REPO).parts) & skip:
+            continue
+        if path.relative_to(install.REPO).as_posix().startswith(IMPORTED):
             continue
         if path.name == "package-lock.json" or path.suffix not in TEXT_SUFFIXES:
             continue
@@ -690,7 +701,7 @@ def version_pin_files() -> list[Path]:
     out = []
     for path in sorted(candidates):
         rel = path.relative_to(install.REPO)
-        if rel.as_posix().startswith(VERSION_PIN_EXEMPT) or "fixtures" in rel.parts:
+        if rel.as_posix().startswith(VERSION_PIN_EXEMPT + IMPORTED) or "fixtures" in rel.parts:
             continue
         if path.suffix in TEXT_SUFFIXES and path.is_file() and not path.is_symlink():
             out.append(path)
@@ -728,7 +739,7 @@ class VersionPinTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
             names = ("docs/results/a.md", "docs/icons/a.md", "skills/x/fixtures/a.md", ".claude/plans/a.md",
-                     "docs/a.md")
+                     "evals/session-search/a.py", "skills/session-search/SKILL.md", "docs/a.md")
             for name in names:
                 (repo / name).parent.mkdir(parents=True, exist_ok=True)
                 (repo / name).write_text("x\n")
