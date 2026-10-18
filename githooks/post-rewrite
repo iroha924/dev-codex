@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# install.py が生成。設定を配り直す（実ファイルの再生成と、symlink の作成と片付け）。
+set -euo pipefail
+[ "$(git rev-parse --path-format=absolute --git-dir)" = "$(git rev-parse --path-format=absolute --git-common-dir)" ] || exit 0
+exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only

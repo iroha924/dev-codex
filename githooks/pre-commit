@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# install.py が生成。規範の不変条件・常時ロード量・参照の実在を commit の前に見る。
+# 作業ツリーではなく index を書き出して検査する。作業ツリーを見ると、stage だけ壊して
+# 作業ツリーを戻した commit が通る。
+set -euo pipefail
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+git checkout-index -a --prefix="$tmp/"
+python3 "$tmp/tests/test_install.py"
