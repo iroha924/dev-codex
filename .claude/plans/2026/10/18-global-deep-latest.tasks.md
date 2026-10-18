@@ -31,6 +31,17 @@ base: main
   - コミット: `feat(deep-latest): 実行したリポジトリの Codex の設定を公式アップデートと突き合わせる skill を足す`
   - 結果: `python3 tests/test_install.py && python3 tests/test_scripts.py` → 36 tests OK と 41 tests OK（写した FetchUpdatesTest・CodexCliTagsTest・RepoStateTest・TargetsTest を含む）
 
+- [x] T03: 根拠を取れなかった RSS の項目を既読にする経路、grill が選択肢の後にある経路、task_name の衝突を塞ぐ
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T01（直す対象の SKILL.md が要る）
+  - 変更: `skills/deep-latest/SKILL.md`
+  - red: `grep -c -- '--hold <ソース名>' skills/deep-latest/SKILL.md` → 0（codex-cli 以外のソースを止める指示が無い）
+  - 完了条件: `python3 tests/test_install.py` → OK。`grep -c -- '--hold <ソース名>' skills/deep-latest/SKILL.md` → 2
+  - コミット: `fix(deep-latest): 根拠を取れなかった項目のソースを止め、grill を選択肢の前に置き、子の名前を実行ごとに変える`
+  - 結果: red: `grep -c -- '--hold <ソース名>' skills/deep-latest/SKILL.md` → 0
+  - 結果: `python3 tests/test_install.py` → Ran 36 tests OK。`grep -c -- '--hold <ソース名>' skills/deep-latest/SKILL.md` → 2
+
 - [x] T02: README に skill と記録の場所、dev-com へ写すことを書く
   - 種別: 追加
   - 計画: S3
@@ -41,3 +52,5 @@ base: main
   - 結果: `python3 tests/test_install.py` → Ran 36 tests OK
 
 ## 記録
+
+2026-10-18 / T03 / T01 2d63670 への Codex のレビューの F1（RSS の項目の本文を取れなくても記録が進む）、F2（grill が「PR を作る」の後にあり、作業ツリーに残す経路から抜ける）、F3（task_name が固定で再実行で衝突する）を全部採った / 修正タスク T03 を足した。F1 は dev-claude の Claude 用にも同じ穴があり、dev-claude の T09 で直す
