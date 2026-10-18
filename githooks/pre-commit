@@ -7,3 +7,4 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 git checkout-index -a --prefix="$tmp/"
 python3 "$tmp/tests/test_install.py"
+python3 "$tmp/tests/test_scripts.py"

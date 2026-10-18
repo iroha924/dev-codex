@@ -229,6 +229,7 @@ def install_git_hooks() -> None:
         'trap \'rm -rf "$tmp"\' EXIT\n'
         'git checkout-index -a --prefix="$tmp/"\n'
         'python3 "$tmp/tests/test_install.py"\n'
+        'python3 "$tmp/tests/test_scripts.py"\n'
     )
     pre_commit.chmod(0o755)
 

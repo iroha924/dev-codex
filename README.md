@@ -33,12 +33,11 @@ Codex を先に一度起動して `~/.codex` を作っておく（無いと止�
 
 ```toml
 web_search = "live"
-model_reasoning_effort = "medium"
 ```
 
 - `web_search` の既定の `cached` は OpenAI の索引だけを引き、現行のドキュメントを取りに行かない
 - **承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限しない（実測でリポジトリの外も読めた）。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる
-- `model_reasoning_effort` を書かないとモデルの既定で動き、gpt-6.1-sol ではそれが `low` になる（2026-10-02 に確認）
+- モデルと effort は、ここにも skill と agent にも書かない（2026-10-18、持ち主の判断）。そのときの既定の良いモデルを使う
 
 ## 更新の流れ
 

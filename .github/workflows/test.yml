@@ -20,3 +20,4 @@ jobs:
           fetch-depth: 0
       # githooks/pre-commit が commit の前に流すのと同じ検査
       - run: python3 tests/test_install.py
+      - run: python3 tests/test_scripts.py
