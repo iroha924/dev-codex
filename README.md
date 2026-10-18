@@ -74,7 +74,7 @@ tests/             install.py・規範・スクリプトの検査
 | `review-triage` | 受け取ったレビューの指摘の採否を決めるとき |
 | `root-cause` | git bisect で原因のコミットを探すとき |
 | `writing-quality` | 人に読まれる文章を書く・直す・レビューするとき |
-| `grill` | 要件や設計を `design-challenger` と議論して詰めるとき。`$grill` と名前で呼んだときだけ |
+| `grill` | 要件や設計を `design-challenger` と議論して詰めるとき。戻しにくい領域に触れる変更は、実装の前に Codex が自分で始める（始める前に 1 行伝える）。それ以外は `$grill` と名前で呼ぶ |
 | `prompt-lint` | プロンプトのファイル（md / txt / json / jsonl）を直した後の機械の検査 |
 | `session-search` | 過去の Codex の会話の中身を聞かれたとき |
 | `session-report` | 1 つの会話（と 1 週間分）のレポートを HTML にするとき |
@@ -152,7 +152,7 @@ git -C ~/Projects/dev-com diff <確かめた commit>..main -- <dev-com のパス
 | `skills/review-triage/` | `skills/review-triage/` | 6d030b1 | ADO のスレッドを GitHub の PR に、Work Item を issue にした。推奨の設定を外した |
 | `skills/root-cause/` | `skills/root-cause/` | 6d030b1 | PowerShell の判定を bash に、Windows の注意を外した。推奨の設定を外した |
 | `skills/writing-quality/` | `skills/writing-quality/` | 6d030b1 | ADO・Teams・Work Item・手順書を GitHub・Slack・issue・リリースノートに戻した。PR を作る例外（Go を出した依頼）を残した。`evals/` はこちらにだけある |
-| `skills/grill/` | `skills/grill/` | 6d030b1 | Work Item を issue にした。推奨の設定と `reasoning_effort` を外した |
+| `skills/grill/` | `skills/grill/` | 6d030b1 | Work Item を issue にした。推奨の設定と `reasoning_effort` を外した。戻しにくい領域の計画では自動で起動する（dev-com は手動のまま） |
 | `agents/design-challenger.toml` | `agents/design-challenger.toml` | 6d030b1 | ADO と社内の固有名の扱いを外した |
 | `skills/prompt-lint/` | `skills/prompt-lint/` | 6d030b1 | 起動を bash に、prompt-regression への案内を外した。推奨の設定を外した |
 | `skills/session-search/` | `skills/session-search/` | 6d030b1 | 圧縮された記録を読む（`read_rollout_bytes`、`zstd_available`、読み直しの条件）。setup を 3.14 に。保存先と環境変数を `dev-codex` に |
