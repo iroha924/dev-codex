@@ -78,6 +78,7 @@ tests/             install.py・規範・スクリプトの検査
 | `prompt-lint` | プロンプトのファイル（md / txt / json / jsonl）を直した後の機械の検査 |
 | `session-search` | 過去の Codex の会話の中身を聞かれたとき |
 | `session-report` | 1 つの会話（と 1 週間分）のレポートを HTML にするとき |
+| `deep-latest` | 実行したリポジトリの Codex の設定を、前回以降の公式アップデート（changelog・OpenAI のニュース・Codex CLI のリリース）と突き合わせるとき。`$deep-latest` と名前で呼んだときだけ動く。記録は `~/.codex/deep-latest/<名前>-<hash>.json` にリポジトリごとに持ち、全体の突き合わせを終えた記録が無いリポジトリでは全体を見る |
 
 テストは `python3 tests/test_install.py` と `python3 tests/test_scripts.py` を commit の前に hook が流し、`tests/test_session_search.py` と `tests/test_session_report.py` は時間がかかるので CI でだけ流す（手元では `python3.14` で流す）。
 
@@ -160,5 +161,7 @@ git -C ~/Projects/dev-com diff <確かめた commit>..main -- <dev-com のパス
 | `evals/session-search/`、`evals/session-report/` | 同じ | 6d030b1 | 名前を `dev-codex` に |
 | `tests/test_session_search.py`、`tests/test_session_report.py` | 同じ | 6d030b1 | 圧縮された記録のテストを足した |
 | `tests/test_scripts.py` | `tests/test_scripts.py` | 6d030b1 | prompt-lint の分だけ |
+
+`skills/deep-latest/` だけは向きが逆で、ここが元になる。スクリプトは dev-claude の `claude/skills/deep-latest/scripts/fetch_updates.py`（Claude 用）から、ソースを Codex の 3 本に、記録先を `~/.codex/deep-latest/` に、既定のホストを `codex` に変え、使わない Atom と sitemap の読み取りを消して作った。テスト（`tests/test_scripts.py` の deep-latest の分）も dev-claude から写した。dev-com へは `scripts/fetch_updates.py` とテストをそのまま写し、SKILL.md だけを会社向けに変える。ここで直したら dev-com にも写す。
 
 取り込まないと決めたもの: ADO の業務の skill（ado、sprint-report、work-item-ready、pr-evidence-pack、pr-review-assist、ci-failure-triage、pipeline-change-check、incident-report）、prompt-regression と python-change-check（要るプロジェクトが出たら）、change-risk-reviewer と incident-evidence-analyst（重なるレビューが無いか、障害のログを読む用事が出たら）、利用状況のフックと、モデルと effort の案内（個人ではそのときの既定の良いモデルを使う）。
