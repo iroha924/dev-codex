@@ -1,0 +1,10 @@
+.DS_Store
+*.bak
+*.bak-*
+
+# secret は常にリポジトリの外（AGENTS.md「セキュリティ」）
+.env
+.env.*
+
+__pycache__/
+*.pyc

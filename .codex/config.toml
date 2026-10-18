@@ -1,0 +1,4 @@
+# ~/.codex/AGENTS.md はこのリポジトリの AGENTS.md への symlink なので、project doc として
+# 読み直すと同じ本文が 2 回載る。global 側を残し、project 側だけを止める。
+# 0 は「project document を 1 バイトも読まない」なので、入れ子の AGENTS.md を置いても読まれない。
+project_doc_max_bytes = 0

@@ -1,0 +1,193 @@
+{
+  "note": "check_draft_constraints.py が仕込んだ欠陥を拾えるか、未対応の形式と読めないファイルを終了コード 2 で止めるかを測る。文章の質はここでは測らない — スキル全体の判断は tests/writing-quality/ の評価ケースが見る。",
+  "cases": [
+    {
+      "id": "clean",
+      "draft": "clean.md",
+      "template": "template.md",
+      "planted_defect": null,
+      "expect_exit": 0,
+      "expect_warnings": 0
+    },
+    {
+      "id": "missing-heading",
+      "draft": "missing-heading.md",
+      "template": "template.md",
+      "planted_defect": "テンプレートの見出し「影響範囲」が無い",
+      "expect_exit": 1,
+      "expect_in_output": "影響範囲"
+    },
+    {
+      "id": "over-limit",
+      "draft": "clean.md",
+      "template": null,
+      "max_chars": 100,
+      "planted_defect": "明示された上限 100 字を超えている",
+      "expect_exit": 1,
+      "expect_in_output": "字数超過"
+    },
+    {
+      "id": "placeholder",
+      "draft": "placeholder.md",
+      "template": "template.md",
+      "planted_defect": "未記入マーカー TODO が残っている",
+      "expect_exit": 0,
+      "expect_warnings": 1,
+      "expect_in_output": "TODO"
+    },
+    {
+      "id": "duplicate",
+      "draft": "duplicate.md",
+      "template": "template.md",
+      "planted_defect": "同じ段落が 2 箇所にある",
+      "expect_exit": 0,
+      "expect_warnings": 1,
+      "expect_in_output": "同じ段落が 2 回"
+    },
+    {
+      "id": "empty",
+      "draft": "empty.md",
+      "template": null,
+      "planted_defect": "下書きが空",
+      "expect_exit": 1,
+      "expect_in_output": "空である"
+    },
+    {
+      "id": "duplicate-heading",
+      "draft": "dup-once.md",
+      "template": "template-dup.md",
+      "planted_defect": "テンプレートは同名見出し 2 つ、下書きは 1 つ",
+      "expect_exit": 1,
+      "expect_in_output": "詳細"
+    },
+    {
+      "id": "fenced-heading",
+      "draft": "fence.md",
+      "template": "template.md",
+      "planted_defect": "コードフェンス内の見出しで欠落を満たそうとしている",
+      "expect_exit": 1,
+      "expect_in_output": "影響範囲"
+    },
+    {
+      "id": "bom",
+      "draft": "bom.md",
+      "template": "template.md",
+      "planted_defect": "BOM 付き（先頭見出しを取り落とすと誤って FAIL する）",
+      "expect_exit": 0,
+      "expect_warnings": 0
+    },
+    {
+      "id": "html-empty",
+      "draft": "empty.html",
+      "template": null,
+      "planted_defect": "HTML で本文が空（Markdown として読むと空と判定できない）",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback",
+        "満たしている"
+      ]
+    },
+    {
+      "id": "html-missing-heading",
+      "draft": "missing-heading.html",
+      "template": "template.md",
+      "planted_defect": "HTML で見出し「影響範囲」が無い",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "html-duplicate",
+      "draft": "duplicate.html",
+      "template": null,
+      "planted_defect": "HTML で同じ段落が 2 回",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback",
+        "満たしている"
+      ]
+    },
+    {
+      "id": "unsupported-template",
+      "draft": "clean.md",
+      "template": "template.html",
+      "planted_defect": "テンプレートが未対応の形式",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "bad-utf8-draft",
+      "draft": "bad-utf8.md",
+      "template": null,
+      "planted_defect": "下書きが UTF-8 で読めない",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "読めない",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "bad-utf8-template",
+      "draft": "clean.md",
+      "template": "bad-utf8-template.md",
+      "planted_defect": "テンプレートが UTF-8 で読めない",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "読めない",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "plain-text",
+      "draft": "plain.txt",
+      "template": null,
+      "planted_defect": null,
+      "expect_exit": 0,
+      "expect_warnings": 0,
+      "expect_in_output": [
+        "形式 テキスト"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "unreadable-path",
+      "draft": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.md",
+      "template": null,
+      "planted_defect": "パスが長すぎて存在の確認で OS のエラーになる",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    }
+  ]
+}
