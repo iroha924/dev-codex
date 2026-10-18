@@ -148,17 +148,17 @@ git -C ~/Projects/dev-com diff <確かめた commit>..main -- <dev-com のパス
 
 | ここのパス | dev-com のパス | 確かめた commit | 個人用に変えたところ |
 | --- | --- | --- | --- |
-| `skills/code-comments/` | `skills/code-comments/` | 70720c7 | 推奨の設定を外した。プロンプトのファイルの除外を外した |
-| `skills/review-triage/` | `skills/review-triage/` | 70720c7 | ADO のスレッドを GitHub の PR に、Work Item を issue にした。推奨の設定を外した |
-| `skills/root-cause/` | `skills/root-cause/` | 70720c7 | PowerShell の判定を bash に、Windows の注意を外した。推奨の設定を外した |
-| `skills/writing-quality/` | `skills/writing-quality/` | 70720c7 | ADO・Teams・Work Item・手順書を GitHub・Slack・issue・リリースノートに戻した。PR を作る例外（Go を出した依頼）を残した。`evals/` はこちらにだけある |
-| `skills/grill/` | `skills/grill/` | 70720c7 | Work Item を issue にした。推奨の設定と `reasoning_effort` を外した |
-| `agents/design-challenger.toml` | `agents/design-challenger.toml` | 70720c7 | ADO と社内の固有名の扱いを外した |
-| `skills/prompt-lint/` | `skills/prompt-lint/` | 70720c7 | 起動を bash に、prompt-regression への案内を外した。推奨の設定を外した |
-| `skills/session-search/` | `skills/session-search/` | 70720c7 | 圧縮された記録を読む（`read_rollout_bytes`、`zstd_available`、読み直しの条件）。setup を 3.14 に。保存先と環境変数を `dev-codex` に |
-| `skills/session-report/` | `skills/session-report/` | 70720c7 | 文言と既定の保存先。推奨の設定を外した |
-| `evals/session-search/`、`evals/session-report/` | 同じ | 70720c7 | 名前を `dev-codex` に |
-| `tests/test_session_search.py`、`tests/test_session_report.py` | 同じ | 70720c7 | 圧縮された記録のテストを足した |
-| `tests/test_scripts.py` | `tests/test_scripts.py` | 70720c7 | prompt-lint の分だけ |
+| `skills/code-comments/` | `skills/code-comments/` | 6d030b1 | 推奨の設定を外した。プロンプトのファイルの除外を外した |
+| `skills/review-triage/` | `skills/review-triage/` | 6d030b1 | ADO のスレッドを GitHub の PR に、Work Item を issue にした。推奨の設定を外した |
+| `skills/root-cause/` | `skills/root-cause/` | 6d030b1 | PowerShell の判定を bash に、Windows の注意を外した。推奨の設定を外した |
+| `skills/writing-quality/` | `skills/writing-quality/` | 6d030b1 | ADO・Teams・Work Item・手順書を GitHub・Slack・issue・リリースノートに戻した。PR を作る例外（Go を出した依頼）を残した。`evals/` はこちらにだけある |
+| `skills/grill/` | `skills/grill/` | 6d030b1 | Work Item を issue にした。推奨の設定と `reasoning_effort` を外した |
+| `agents/design-challenger.toml` | `agents/design-challenger.toml` | 6d030b1 | ADO と社内の固有名の扱いを外した |
+| `skills/prompt-lint/` | `skills/prompt-lint/` | 6d030b1 | 起動を bash に、prompt-regression への案内を外した。推奨の設定を外した |
+| `skills/session-search/` | `skills/session-search/` | 6d030b1 | 圧縮された記録を読む（`read_rollout_bytes`、`zstd_available`、読み直しの条件）。setup を 3.14 に。保存先と環境変数を `dev-codex` に |
+| `skills/session-report/` | `skills/session-report/` | 6d030b1 | 文言と既定の保存先。推奨の設定を外した |
+| `evals/session-search/`、`evals/session-report/` | 同じ | 6d030b1 | 名前を `dev-codex` に |
+| `tests/test_session_search.py`、`tests/test_session_report.py` | 同じ | 6d030b1 | 圧縮された記録のテストを足した |
+| `tests/test_scripts.py` | `tests/test_scripts.py` | 6d030b1 | prompt-lint の分だけ |
 
 取り込まないと決めたもの: ADO の業務の skill（ado、sprint-report、work-item-ready、pr-evidence-pack、pr-review-assist、ci-failure-triage、pipeline-change-check、incident-report）、prompt-regression と python-change-check（要るプロジェクトが出たら）、change-risk-reviewer と incident-evidence-analyst（重なるレビューが無いか、障害のログを読む用事が出たら）、利用状況のフックと、モデルと effort の案内（個人ではそのときの既定の良いモデルを使う）。
