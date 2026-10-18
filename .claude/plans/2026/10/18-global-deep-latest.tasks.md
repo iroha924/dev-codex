@@ -31,12 +31,13 @@ base: main
   - コミット: `feat(deep-latest): 実行したリポジトリの Codex の設定を公式アップデートと突き合わせる skill を足す`
   - 結果: `python3 tests/test_install.py && python3 tests/test_scripts.py` → 36 tests OK と 41 tests OK（写した FetchUpdatesTest・CodexCliTagsTest・RepoStateTest・TargetsTest を含む）
 
-- [ ] T02: README に skill と記録の場所、dev-com へ写すことを書く
+- [x] T02: README に skill と記録の場所、dev-com へ写すことを書く
   - 種別: 追加
   - 計画: S3
   - 依存: T01（書く対象の skill が要る）
   - 変更: `README.md`
   - 完了条件: `python3 tests/test_install.py` → OK（`ReferenceTest` がリンクを、`VersionPinTest` がバージョンの番号を見る）
   - コミット: `docs: deep-latest の使い方と、dev-com へ写すことを書く`
+  - 結果: `python3 tests/test_install.py` → Ran 36 tests OK
 
 ## 記録
