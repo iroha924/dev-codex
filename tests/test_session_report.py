@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1882,6 +1883,19 @@ class WeekActivityTest(_WeekBase):
         self.assertEqual(self.week_of(self.NEXT)[2]["unreadable"], 0)  # 続きが期間の前に始まった週では知らせない
 
     def test_items_without_time_and_answers_after_the_period(self):
+        # 同じプロセスで呼ぶので、ローカルの日付の時差を、流す PC によらず日本時間に決める
+        old_tz = os.environ.get("TZ")
+        os.environ["TZ"] = "Asia/Tokyo"
+        time.tzset()
+
+        def restore():
+            if old_tz is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old_tz
+            time.tzset()
+
+        self.addCleanup(restore)
         report = {"messages": [{"id": "u1", "kind": "user", "ts": "2026-10-11T14:58:00Z"},
                                {"id": "a1", "kind": "final", "ts": "2026-10-11T15:01:00Z"}],  # 回答は月曜 0:01 JST
                   "operations": [{"id": "c1", "ts": None}],
