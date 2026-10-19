@@ -4,7 +4,10 @@
 SudachiPy と埋め込みの層は、入っている環境でだけ確かめる（evals/session-search の評価が精度を見る）。
 """
 
+import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -13,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "skills", "session-search", "scripts", "session_search.py")
@@ -466,11 +470,9 @@ class ReviewFindingsTest(_Base):
             self.write(tid, paginated(tid, [("せきれい %d" % n, "答え", None)]))
         self.assertEqual(len(self.search("せきれい")["results"]), 5)
 
-    def test_setup_uses_python_311_or_the_given_python(self):
-        order = ss.setup_candidates(None)
-        self.assertTrue(all(c in (["py", "-3.11"], [sys.executable]) for c in order))
-        self.assertEqual(order[-1], [sys.executable])
-        self.assertEqual(ss.setup_candidates("py -3.11"), [["py", "-3.11"]])
+    def test_setup_uses_the_current_or_the_given_python(self):
+        self.assertEqual(ss.setup_candidates(None), [[sys.executable]])
+        self.assertEqual(ss.setup_candidates("py -3.14"), [["py", "-3.14"]])
 
     def test_legacy_same_text_finals_in_two_turns(self):
         rows = [line("2026-09-01T01:00:00Z", "session_meta", {"id": T1})]
@@ -3227,6 +3229,48 @@ class CompressedRecordTest(_Base):
         out = self.search("再実行")
         self.assertFalse(out["results"])
         self.assertTrue(any("圧縮された記録（.jsonl.zst）1 本" in c for c in out["coverage"]), out["coverage"])
+
+
+class SetupPythonTest(_Base):
+    """setup は Python 3.14 を要る。違う Python では、何も作らずに 3.14 が要ると伝える（実際には入れない）。"""
+
+    def run_setup(self, python, ok):
+        calls = []
+
+        def fake(cmd, *a, **kw):
+            calls.append(cmd)
+            code = cmd[-1] if len(cmd) > 1 and cmd[-2] == "-c" else ""
+            if "assert sys.version_info" in code:
+                return subprocess.CompletedProcess(cmd, 0 if ok else 1)
+            if "sys.version_info[:2]" in code:
+                return subprocess.CompletedProcess(cmd, 0, stdout="(3, 14)\n" if ok else "(3, 11)\n")
+            return subprocess.CompletedProcess(cmd, 1)  # venv を作るところで止める
+
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"DEV_CODEX_DATA": os.path.join(self.tmp.name, "data")}), \
+                mock.patch.object(ss.subprocess, "run", fake), contextlib.redirect_stderr(err), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = ss.cmd_setup(argparse.Namespace(python=python))
+        return code, err.getvalue(), calls
+
+    def test_other_python_is_refused_before_making_anything(self):
+        for python in (None, "python3.11"):
+            code, err, calls = self.run_setup(python, ok=False)
+            self.assertEqual(code, 1)
+            self.assertIn("3.14", err)
+            self.assertIn("3.11 だった", err)
+            self.assertNotIn("3.11 が見つからない", err)
+            self.assertFalse([c for c in calls if "venv" in c or "pip" in c], calls)
+
+    def test_python_314_goes_on_to_make_the_venv(self):
+        code, err, calls = self.run_setup("python3.14", ok=True)
+        self.assertEqual(code, 1)
+        self.assertIn(["python3.14", "-m", "venv", "--clear", os.path.join(self.tmp.name, "data", "venv")], calls)
+
+    def test_help_names_python_314(self):
+        r = subprocess.run([sys.executable, SCRIPT, "setup", "--help"], capture_output=True, encoding="utf-8")
+        self.assertIn("3.14", r.stdout)
+        self.assertNotIn("3.11", r.stdout)
 
 
 if __name__ == "__main__":

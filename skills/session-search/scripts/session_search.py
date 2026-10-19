@@ -2042,7 +2042,10 @@ def cmd_setup(args):
             base = cmd
             break
     if base is None:
-        print("Python 3.11 が見つからない（%s）" % ("指定: " + args.python if args.python else "py -3.11 と今の Python を探した"),
+        cmd = setup_candidates(args.python)[0]
+        have = _version(cmd).strip("()").replace(", ", ".")
+        print("setup には compression.zstd を使える Python 3.14 が要る。%s（%s）は %s。--python で 3.14 を渡す（例: \"py -3.14\"）"
+              % ("指定の Python" if args.python else "今の Python", " ".join(cmd), have + " だった" if have else "起動できなかった"),
               file=sys.stderr)
         return 1
     print("専用の環境: %s（元の Python: %s）" % (target, " ".join(base)))
@@ -2184,7 +2187,7 @@ def build_parser():
     ix = sub.add_parser("index", help="取り込み・単語の区切り・埋め込みを全部済ませる")
     ix.set_defaults(func=cmd_index)
     su = sub.add_parser("setup", help="専用の環境を作り、ライブラリとモデルを入れる")
-    su.add_argument("--python", help="専用の環境の元にする Python 3.11（例: \"py -3.11\"）")
+    su.add_argument("--python", help="専用の環境の元にする Python 3.14（例: \"py -3.14\"）。無ければ今の Python")
     su.set_defaults(func=cmd_setup)
     return p
 
