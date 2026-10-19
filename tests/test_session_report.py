@@ -1849,6 +1849,49 @@ class WeekActivityTest(_WeekBase):
         self.convo(f, [("2026-10-09T01:00:00Z", "金曜の依頼", None), ("2026-10-13T01:00:00Z", None, cmd("ls", 0, oid="c9"))])
         self.assertEqual(self.week_of(self.THIS)[0], {})
 
+    def test_attachment_only_post_picks_the_session(self):
+        g = "99999999-0000-4000-8000-000000000007"
+        r = Rollout(g, start="2026-10-09T01:00:00Z").turn("t1").user("u1", "金曜の依頼").agent("a1", "済んだ").end("済んだ")
+        r.now = datetime.datetime(2026, 10, 13, 1, 0)
+        r.turn("t2").item({"type": "UserMessage", "id": "u2", "content": [{"type": "local_image", "path": "C:\\a\\x.png"}]})
+        r.agent("a2", "見ました").end("見ました")
+        self.write(g, r.text(), day="2026-10-09")
+        self.assertEqual(sorted(self.week_of(self.THIS)[0]), [g])
+
+    def test_reverted_posts_do_not_pick_the_session(self):
+        # 前半のファイルの 10/13 の発言は revert で取り消され、続きは 10/19 から
+        first = Rollout(T1, start="2026-10-09T01:00:00Z").turn("t1").user("u1", "金曜の依頼").agent("a1", "済んだ").end("済んだ")
+        cut = len(first.text().encode("utf-8"))
+        first.now = datetime.datetime(2026, 10, 13, 1, 0)
+        first.turn("t2").user("u2", "取り消した依頼").end("取り消した")
+        prefix = self.write(T1, first.text(), day="2026-10-09")
+        cont = Rollout(T1, start="2026-10-19T01:00:00Z")
+        cont.lines[0] = line(cont.ts(), "session_meta", {"id": T1, "cwd": "C:\\w", "history_mode": "paginated",
+                                                         "history_base": {"thread_id": T1, "end_ordinal_exclusive": 6,
+                                                                          "end_byte_offset": cut}})
+        cont.turn("t3").user("u3", "やり直した依頼").agent("a3", "やり直した").end("やり直した")
+        newer = self.write(T2, cont.text(), day="2026-10-19")
+        os.utime(prefix, (1000, 1000))
+        os.utime(newer, (2000, 2000))
+        self.assertEqual(self.week_of(self.THIS)[0], {})
+        self.assertEqual(sorted(self.week_of(self.LAST)[0]), [T1])  # 有効な前半の発言は数える
+        self.assertEqual(sorted(self.week_of(self.NEXT)[0]), [T1])
+
+    def test_items_without_time_and_answers_after_the_period(self):
+        report = {"messages": [{"id": "u1", "kind": "user", "ts": "2026-10-11T14:58:00Z"},
+                               {"id": "a1", "kind": "final", "ts": "2026-10-11T15:01:00Z"}],  # 回答は月曜 0:01 JST
+                  "operations": [{"id": "c1", "ts": None}],
+                  "artifacts": [{"kind": "PR", "id": 1, "operations": ["c1"]}]}
+        ann = {"requests": [{"id": "R1", "at": "u1"}, {"id": "R2", "at": "x9"}], "questions": [], "decisions": [],
+               "command_notes": [{"id": "N1", "failed": "c1"}], "lessons": [{"id": "L1", "evidence": [{"ref": "x9"}]}], "issues": []}
+        for period in (self.LAST, self.THIS):
+            kept, artifacts, outside = sr._in_week(ann, report, *period)
+            with self.subTest(period=period):
+                self.assertEqual(artifacts, [])  # 時刻の分からないものは、どの週にも入れない
+                self.assertEqual([x["id"] for x in kept["requests"]], ["R1"] if period == self.LAST else [])
+                self.assertEqual((kept["command_notes"], kept["lessons"]), ([], []))
+                self.assertTrue(outside)  # 期間の外に回答がある
+
     def test_same_material_gives_the_same_week(self):
         self.make()
         self.assertEqual(self.week_of(self.THIS)[2]["digest"], self.week_of(self.THIS)[2]["digest"])

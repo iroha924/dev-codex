@@ -2063,7 +2063,7 @@ def week_sessions(home, since, until, with_unreadable=False, include_exec=False)
     子のエージェントの会話と、include_exec でなければ codex exec の実行（人が返事をしない自動の実行。source が exec）も除く。
     同じ会話のファイルが複数あれば、最後に書かれたものを使う。with_unreadable なら、読めなかった記録のパスも返す
     （どの日の会話かも分からないので、黙って落とさずに知らせる）。4 つ目は、そのファイルの展開後の中身の sha256 と size。"""
-    found, active, unreadable = {}, set(), []
+    found, unreadable = {}, []
     for p in sorted(ss.rollout_files(home), key=lambda p: (os.path.getmtime(p), p)):
         try:
             data = ss.read_rollout_bytes(p)
@@ -2086,15 +2086,28 @@ def week_sessions(home, since, until, with_unreadable=False, include_exec=False)
                 except (ValueError, AttributeError):
                     pass
                 break
-        if not tid:
+        if tid:
+            found[tid] = (tid, first_ts, p)  # 後に書かれたファイルで上書き
+    sessions = []
+    for tid, first_ts, p in found.values():
+        try:
+            data = ss.read_rollout_bytes(p)
+        except Exception:
+            data = None
+        if data is None:
+            unreadable.append(p)
             continue
-        _, messages, _ = ss.parse_rollout(p, data)
-        if any(m["kind"] == "user" and since <= (_local_date(m["ts"]) or "") <= until for m in messages):
-            active.add(tid)
-        found[tid] = (tid, first_ts, p, data)  # 後に書かれたファイルで上書き
-    sessions = sorted(((t, ts, p, {"sha256": hashlib.sha256(d).hexdigest(), "size": len(d)})
-                       for t, ts, p, d in found.values() if t in active), key=lambda x: (x[1] or "", x[0]))
+        # revert の前半をつないだ有効な記録で見る（取り消した発言は数えない）
+        if any(since <= (_local_date(ts) or "") <= until for ts in _owner_times(effective_record(p, data, home)[0])):
+            sessions.append((tid, first_ts, p, {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}))
+    sessions.sort(key=lambda x: (x[1] or "", x[0]))
     return (sessions, unreadable) if with_unreadable else sessions
+
+
+def _owner_times(data):
+    """記録の持ち主の発言の時刻。本文の無い、添付だけの発言も入れる（build_report と同じ数え方）。"""
+    _, messages, _ = ss.parse_rollout("", data)
+    return [m["ts"] for m in messages if m["kind"] == "user"] + [a["ts"] for a in scan_rollout(data)["attachments"].values()]
 
 
 def _record_state(report, current):
@@ -2166,12 +2179,12 @@ def _wi_mentions(report, ann):
 def _in_week(ann, report, since, until):
     """追記と report のうち、期間（ローカルの日付）に出たものだけにした (追記, 成果物, 期間の外の発言があるか)。
     項目の時刻は、依頼・質問・決定は at、失敗と解消は失敗した操作、学びと課題は根拠のいちばん早いもの。
-    時刻の分からない項目は残す。要約は会話全体のものなので残す。"""
+    時刻の分からないものは、どの週の期間にも入れない（2 つの週で数えないため）。要約は会話全体のものなので残す。"""
     when = {m["id"]: m["ts"] for m in report["messages"]}
     when.update({o["id"]: o["ts"] for o in report["operations"]})
-    inside = lambda ts: ts is None or since <= (_local_date(ts) or "") <= until
-    artifacts = [a for a in report["artifacts"] if any(inside(when.get(o)) for o in a["operations"]) or not a["operations"]]
-    outside = any(m["kind"] == "user" and not inside(m["ts"]) for m in report["messages"])
+    inside = lambda ts: ts is not None and since <= (_local_date(ts) or "") <= until
+    artifacts = [a for a in report["artifacts"] if any(inside(when.get(o)) for o in a["operations"])]
+    outside = any(not inside(m["ts"]) for m in report["messages"])  # 要約は回答も含めた会話全体のもの
     if not ann:
         return ann, artifacts, outside
 
