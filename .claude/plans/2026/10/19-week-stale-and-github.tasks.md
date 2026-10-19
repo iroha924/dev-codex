@@ -73,7 +73,7 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
   - コミット: `fix(session-report): GitHub の URL の後ろの日本語で取りこぼさず、repo の大文字小文字で成果物を分けない (T06)`
   - 結果: red は直す前に `python3.14 tests/test_session_report.py GitHubArtifactsTest GitHubWeekTest` で 3 件失敗（`42を確認` で空、Example/Sample で 2 件、週の照合で Example/A が外れる）。直した後は `python3.14 tests/test_session_report.py` → 87 件 OK
 
-- [ ] T07: gh の分類で、引用符の中の区切り記号・PowerShell の & ・--dry-run=… ・comment の編集と削除を取り違えない
+- [x] T07: gh の分類で、引用符の中の区切り記号・PowerShell の & ・--dry-run=… ・comment の編集と削除を取り違えない
   - 種別: 修正
   - 計画: S3
   - 依存: なし
@@ -81,6 +81,7 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
   - red: `python3.14 tests/test_session_report.py GhPurposeTest` → `cd repo && gh pr comment 1 -b "a; b"` と `& gh pr create --fill`（pwsh）が外部操作にならず、`--dry-run=true` が「作成」、`comment --delete-last` が「作成」で失敗する
   - 完了条件: `python3.14 tests/test_session_report.py` → OK
   - コミット: `fix(session-report): gh の分類で引用符の中の区切り・PowerShell の &・dry-run の値・コメントの編集と削除を取り違えない (T07)`
+  - 結果: red は直す前に `python3.14 tests/test_session_report.py GhPurposeTest` で 7 件失敗（引用符の中の ; と pwsh の & で外部操作にならない、dry-run=true と comment の --delete-last・--edit-last が作成）。直した後は `python3.14 tests/test_session_report.py` → 87 件 OK
 
 ## P3: 取り込み元との差分の記録
 

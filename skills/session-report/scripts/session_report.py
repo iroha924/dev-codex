@@ -903,6 +903,8 @@ def _gh_api_purpose(args):
 
 def _gh_purpose(words):
     """gh の呼び出し（gh <group> <sub> ...）の目的。gh でなければ None。GitHub に触れない形（auth・config・pr checkout）も None。"""
+    if words and words[0] in ("&", "."):
+        words = words[1:]  # PowerShell の呼び出しの記号
     if not words or _base(words[0]) != "gh":
         return None
     rest = words[1:]
@@ -920,16 +922,23 @@ def _gh_purpose(words):
         info["purpose"] = _GH_PURPOSE[group].get(sub, "不明")
     elif group in _GH_READ_GROUPS and sub in ("view", "list", "watch", "download"):
         info["purpose"] = "参照"
-    if group == "pr" and sub == "create" and "--dry-run" in rest:
+    if group == "pr" and sub == "create" and any(w.split("=", 1)[0] == "--dry-run" for w in rest):
         info["purpose"] = "不明"  # 作らずに中身を出す。git の push はありうる
+    if sub == "comment" and "--delete-last" in rest:
+        info["purpose"] = "削除"
+    elif sub == "comment" and "--edit-last" in rest:
+        info["purpose"] = "不明" if "--create-if-none" in rest else "更新"  # 無ければ作る
     return info
 
 
 def _gh_part(script, shell):
     """連結した文のどこかの部分が gh で始まるか。"""
     for part in _COMPOUND[shell].split(script):
-        words = _split(part.strip(), shell)
-        if words and _base(words[0]) == "gh":
+        # 引用符の中の区切り記号で切れた部分は語に分けられないので、空白で分ける
+        words = _split(part.strip(), shell) or part.split()
+        if words and words[0] in ("&", "."):
+            words = words[1:]
+        if words and _base(words[0].strip("\"'")) == "gh":
             return True
     return False
 

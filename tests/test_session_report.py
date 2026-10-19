@@ -1654,6 +1654,11 @@ class GhPurposeTest(_Base):
             ("cd repo && gh pr view 1", (True, "不明")),
             ("gh pr view 1 | head", (True, "不明")),
             ("echo hi && ls", (False, None)),
+            ('cd repo && gh pr comment 1 -b "a; b"', (True, "不明")),  # 引用符の中の ; で区切っても、後ろの gh を落とさない
+            ("gh pr create --dry-run=true", (True, "不明")),
+            ("gh pr comment 1 --delete-last --yes", (True, "削除")),
+            ("gh issue comment 1 --edit-last -b hello", (True, "更新")),
+            ("gh issue comment 1 --edit-last --create-if-none -b hello", (True, "不明")),
         ]
         for script, want in cases:
             with self.subTest(script=script):
@@ -1663,8 +1668,12 @@ class GhPurposeTest(_Base):
     def test_tool_names_the_subcommand(self):
         op = sr.operation(cmd("gh pr create --fill", 0), "2026-10-14T01:20:00.000Z", "t1")
         self.assertEqual((op["route"], op["tool"]), ("command", "gh pr create"))
-        op = sr.operation(cmd("gh pr view 1", 0, shell=("pwsh", "-Command")), "2026-10-14T01:20:00.000Z", "t1")
-        self.assertEqual((op["external"], op["purpose"]), (True, "参照"))
+        for script, want in (("gh pr view 1", (True, "参照")), ("& gh pr create --fill", (True, "作成")),
+                             ('& "C:\\Program Files\\GitHub CLI\\gh.exe" issue delete 3 --yes', (True, "削除")),
+                             ("& gh auth status; gh pr create", (True, "不明"))):
+            with self.subTest(script=script):
+                op = sr.operation(cmd(script, 0, shell=("pwsh", "-Command")), "2026-10-14T01:20:00.000Z", "t1")
+                self.assertEqual((op["external"], op["purpose"]), want)
 
 
 class GitHubWeekTest(_WeekBase):
