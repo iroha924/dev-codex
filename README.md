@@ -157,7 +157,7 @@ git -C ~/Projects/dev-com diff <確かめた commit>..main -- <dev-com のパス
 | `agents/design-challenger.toml` | `agents/design-challenger.toml` | 6d030b1 | ADO と社内の固有名の扱いを外した |
 | `skills/prompt-lint/` | `skills/prompt-lint/` | 6d030b1 | 起動を bash に、prompt-regression への案内を外した。推奨の設定を外した |
 | `skills/session-search/` | `skills/session-search/` | 6d030b1 | 圧縮された記録を読む（`read_rollout_bytes`、`zstd_available`、読み直しの条件）。setup を 3.14 に（エラーとヘルプも）。読み取り専用の接続のパスを `as_uri` で URI にした（`#` や `?` を含むパス）。保存先と環境変数を `dev-codex` に |
-| `skills/session-report/` | `skills/session-report/` | 6d030b1 | 文言と既定の保存先。推奨の設定を外した。週で report の sources を元の会話と照合する（記録が変わった・記録を確かめられない）。GitHub の PR・Issue を repo 付きの成果物にし、gh の操作を分類する（EXTRACT_VERSION 2） |
+| `skills/session-report/` | `skills/session-report/` | 6d030b1 | 文言と既定の保存先。推奨の設定を外した。週で report の sources を元の会話と照合する（記録が変わった・記録を確かめられない）。GitHub の PR・Issue を repo 付きの成果物にし、gh の操作を分類する（EXTRACT_VERSION 2）。週は期間に持ち主が発言した会話を選び、追記の項目と成果物を期間に出たものに絞る |
 | `evals/session-search/`、`evals/session-report/` | 同じ | 6d030b1 | 名前を `dev-codex` に |
 | `tests/test_session_search.py`、`tests/test_session_report.py` | 同じ | 6d030b1 | 圧縮された記録のテストを足した。上の変更のテストを足した |
 | `tests/test_scripts.py` | `tests/test_scripts.py` | 6d030b1 | prompt-lint の分だけ |
