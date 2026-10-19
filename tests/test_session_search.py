@@ -3273,5 +3273,44 @@ class SetupPythonTest(_Base):
         self.assertNotIn("3.11", r.stdout)
 
 
+class ReadonlyIndexPathTest(unittest.TestCase):
+    """読み取り専用の接続は、# や ? や空白・日本語を含むパスでも、通常の接続と同じ DB を書き込めない形で開く。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def check(self, folder):
+        path = os.path.join(self.tmp.name, folder, "sessions.sqlite")
+        idx = ss.Index(path)
+        idx.db.execute("CREATE TABLE marker (x TEXT)")
+        idx.db.execute("INSERT INTO marker VALUES ('同じ DB')")
+        idx.db.commit()
+        idx.close()
+        before = sorted(os.listdir(self.tmp.name)), sorted(os.listdir(os.path.dirname(path)))
+        ro = ss.Index(path, readonly=True)
+        try:
+            self.assertEqual(ro.db.execute("SELECT x FROM marker").fetchone()[0], "同じ DB")
+            for sql in ("INSERT INTO marker VALUES ('書けた')", "CREATE TABLE other (x)"):
+                with self.assertRaises(sqlite3.OperationalError, msg=sql):
+                    ro.db.execute(sql)
+        finally:
+            ro.close()
+        self.assertEqual((sorted(os.listdir(self.tmp.name)), sorted(os.listdir(os.path.dirname(path)))), before)
+
+    def test_hash_in_folder(self):
+        self.check("hash#dir")
+
+    @unittest.skipIf(os.name == "nt", "Windows のファイル名には ? を使えない")
+    def test_question_mark_in_folder(self):
+        self.check("q?dir")
+
+    def test_space_and_japanese_in_folder(self):
+        self.check("会話 の 索引")
+
+    def test_plain_folder(self):
+        self.check("plain")
+
+
 if __name__ == "__main__":
     unittest.main()

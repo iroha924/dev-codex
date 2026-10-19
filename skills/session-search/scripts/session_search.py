@@ -28,6 +28,7 @@ import datetime
 import json
 import math
 import os
+import pathlib
 import re
 import sqlite3
 import subprocess
@@ -882,8 +883,8 @@ class Index:
         self.path = path
         self.readonly = readonly
         if readonly:
-            uri = "file:%s?mode=ro" % path.replace("\\", "/")
-            self.db = sqlite3.connect(uri, uri=True, timeout=10)
+            # as_uri() が # や ? を符号化する。パスをそのまま埋めると、そこで切れた別の DB を書き込める形で開く
+            self.db = sqlite3.connect(pathlib.Path(path).as_uri() + "?mode=ro", uri=True, timeout=10)
         else:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             self.db = sqlite3.connect(path, timeout=10)
