@@ -51,7 +51,7 @@ git add -A && git commit -m "docs: 規範を更新" && git push
 
 hook を入れた PC では `git pull` で反映される。skill を消した後は、ほかの PC でも `install.py` を流す（このリポジトリを指す壊れたリンクだけを片付ける）。
 
-`.github/workflows/test.yml` は、`main` への push と PR で `tests/test_install.py` を流す。権限は `contents: read` だけで、使う Action は `actions/checkout` だけを commit SHA で固定している。
+`.github/workflows/test.yml` は、`main` への push と PR で、Python 3.14 で `tests/` の 4 本（`test_install.py`・`test_scripts.py`・`test_session_search.py`・`test_session_report.py`）を流す。権限は `contents: read` だけで、使う Action は `actions/checkout` と `actions/setup-python` の 2 つを commit SHA で固定している。
 
 Codex のバージョンは文書に書かない（常に最新に追従するので、書いた番号はすぐ古くなる）。いつ確かめたかは日付で書く。`tests/test_install.py` の `VersionPinTest` が番号を落とす。
 
