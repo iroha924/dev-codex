@@ -2098,8 +2098,11 @@ def week_sessions(home, since, until, with_unreadable=False, include_exec=False)
             unreadable.append(p)
             continue
         # revert の前半をつないだ有効な記録で見る（取り消した発言は数えない）
-        if any(since <= (_local_date(ts) or "") <= until for ts in _owner_times(effective_record(p, data, home)[0])):
+        record, _, prefix_missing = effective_record(p, data, home)
+        if any(since <= (_local_date(ts) or "") <= until for ts in _owner_times(record)):
             sessions.append((tid, first_ts, p, {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}))
+        elif prefix_missing and (_local_date(first_ts) or "") > since:
+            unreadable.append(p)  # 読めなかった前半（続きより前）に、期間の発言があったかもしれない
     sessions.sort(key=lambda x: (x[1] or "", x[0]))
     return (sessions, unreadable) if with_unreadable else sessions
 

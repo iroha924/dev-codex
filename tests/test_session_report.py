@@ -1876,6 +1876,10 @@ class WeekActivityTest(_WeekBase):
         self.assertEqual(self.week_of(self.THIS)[0], {})
         self.assertEqual(sorted(self.week_of(self.LAST)[0]), [T1])  # 有効な前半の発言は数える
         self.assertEqual(sorted(self.week_of(self.NEXT)[0]), [T1])
+        os.remove(prefix)  # 前半が無いと、先週の発言があったかは分からない。黙って落とさずに知らせる
+        sessions, _, week = self.week_of(self.LAST)
+        self.assertEqual((sessions, week["unreadable"]), ({}, 1))
+        self.assertEqual(self.week_of(self.NEXT)[2]["unreadable"], 0)  # 続きが期間の前に始まった週では知らせない
 
     def test_items_without_time_and_answers_after_the_period(self):
         report = {"messages": [{"id": "u1", "kind": "user", "ts": "2026-10-11T14:58:00Z"},
