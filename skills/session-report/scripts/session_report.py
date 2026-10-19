@@ -2248,7 +2248,7 @@ def build_week(home, since, until, include_exec=False):
             lines.append("- [%s:%s] %s" % (tid, k, v))
         lines.append("")
     if unreadable:
-        lines[2:2] = ["**読めなかった記録が %d 本ある（Python 3.14 でない、または壊れた圧縮された記録）。この週の会話が欠けているかもしれない。**" % len(unreadable), ""]
+        lines[2:2] = ["**読めなかった記録が %d 本ある（Python 3.14 でない・壊れた圧縮された記録か、revert の前半が無い記録）。この週の会話が欠けているかもしれない。**" % len(unreadable), ""]
     week = {"format_version": "1", "since": since, "until": until, "unreadable": len(unreadable), "tz_offset_minutes":
             int(datetime.datetime.now().astimezone().utcoffset().total_seconds() // 60), "sessions": sessions}
     week["digest"] = digest(week)
@@ -2279,7 +2279,7 @@ def cmd_week(args):
         if s["state"] != "追記あり":
             print("  %s: %s（%s）" % (s["id"], s["state"], s["title"] or ""))
     if week["unreadable"]:
-        print("読めなかった記録が %d 本ある（Python 3.14 でない、または壊れた圧縮された記録）。週の会話が欠けているかもしれない" % week["unreadable"],
+        print("読めなかった記録が %d 本ある（Python 3.14 でない・壊れた圧縮された記録か、revert の前半が無い記録）。週の会話が欠けているかもしれない" % week["unreadable"],
               file=sys.stderr)
     return 0
 
