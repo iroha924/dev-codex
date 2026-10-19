@@ -54,13 +54,14 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
   - コミット: `feat(session-report): gh の既知のサブコマンドを外部操作に分け、連結と分からない形は不明にする (#4)`
   - 結果: 実装前に `python3.14 tests/test_session_report.py GhPurposeTest` で 31 件失敗（gh がどれも外部操作でない）。実装後は `python3.14 tests/test_session_report.py GhPurposeTest` → OK、`python3.14 tests/test_session_report.py` → 84 件 OK
 
-- [ ] T04: 週の deliverables に Issue と repo を足し、check・表示・SKILL.md を合わせる
+- [x] T04: 週の deliverables に Issue と repo を足し、check・表示・SKILL.md を合わせる
   - 種別: 追加
   - 計画: S4
   - 依存: T02（成果物の repo と kind の Issue が要る）
   - 変更: `skills/session-report/scripts/session_report.py`, `skills/session-report/scripts/week.schema.json`, `skills/session-report/SKILL.md`, `tests/test_session_report.py`
   - 完了条件: `python3.14 tests/test_session_report.py GitHubWeekTest` → OK。`python3.14 evals/session-report/fixtures.py week --twice` → week-check 違反 0 件、2 回の week.html が同じ
   - コミット: `feat(session-report): 週の deliverables で GitHub の PR・issue を repo 付きで照合し表示する (#4)`
+  - 結果: 実装前に `python3.14 tests/test_session_report.py GitHubWeekTest` が失敗（week.json に repo が無く、schema が repo と Issue を拒む）。実装後は `python3.14 tests/test_session_report.py GitHubWeekTest` → OK、全体 86 件 OK、`python3.14 evals/session-report/fixtures.py week --twice` → 違反 0 件・同じバイト列
 
 ## P3: 取り込み元との差分の記録
 
@@ -73,3 +74,6 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
   - コミット: `docs: README の取り込みの表に、session-search と session-report で変えたところを足す`
 
 ## 記録
+
+- 2026-10-19 / T01 / Codex のタスクごとのレビューは指摘 0 件（Codex 側は読み取り専用でテストを流せず、メモリ上で 40 ケースを確認） / 採るものなし
+- 2026-10-19 / T04 / 週のテストの土台を `_WeekBase` に分け、WeekRecordStateTest と GitHubWeekTest で共有した / 変更欄の範囲内

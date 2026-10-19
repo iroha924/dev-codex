@@ -2167,7 +2167,8 @@ def build_week(home, since, until, include_exec=False):
         if report:
             row["title"] = report["session"].get("title") or _clip(next((m["text"] for m in report["messages"] if m["kind"] == "user"), ""), 60)
             row["work_items"] = _wi_mentions(report, ann)
-            row["artifacts"] = [{"kind": a["kind"], "id": a["id"], "title": a["title"], "status": a["status"]} for a in report["artifacts"]]
+            row["artifacts"] = [dict({"kind": a["kind"], "id": a["id"], "title": a["title"], "status": a["status"]},
+                                     **({"repo": a["repo"]} if a.get("repo") else {})) for a in report["artifacts"]]
         if ann:
             eff = effective_statuses(ann, overrides)
             items = {"summary": ann["summary"]["text"]}
@@ -2189,7 +2190,7 @@ def build_week(home, since, until, include_exec=False):
         if row["work_items"]:
             lines.append("Work Item の候補: " + "、".join("#" + w for w in row["work_items"]))
         for a in row["artifacts"]:
-            lines.append("成果物: %s #%s %s（%s）" % (a["kind"], a["id"], a["title"] or "", a["status"] or "状態の記録なし"))
+            lines.append("成果物: %s %s %s（%s）" % (a["kind"], artifact_ref(a), a["title"] or "", a["status"] or "状態の記録なし"))
         for k, v in row["items"].items():
             lines.append("- [%s:%s] %s" % (tid, k, v))
         lines.append("")
@@ -2230,6 +2231,11 @@ def cmd_week(args):
     return 0
 
 
+def _same_artifact(a, dv):
+    """週の成果物と deliverables の 1 件が同じものか。種類・番号・repo（ADO は無い）が全部同じとき。"""
+    return a["kind"] == dv["kind"] and str(a["id"]) == str(dv["id"]) and (a.get("repo") or None) == (dv.get("repo") or None)
+
+
 def check_week(wann, week):
     with open(WEEK_SCHEMA_PATH, encoding="utf-8") as f:
         schema = json.load(f)
@@ -2260,9 +2266,10 @@ def check_week(wann, week):
             errors.append("%s: Work Item #%s が、このタスクの会話の Work Item の候補に無い。材料の候補から選ぶか null にする"
                           % (t["id"], t["work_item"]))
         for dv in t["deliverables"]:
-            if not any(a["kind"] == dv["kind"] and str(a["id"]) == str(dv["id"]) for sid in t["sessions"] if sid in sessions
+            if not any(_same_artifact(a, dv) for sid in t["sessions"] if sid in sessions
                        for a in sessions[sid]["artifacts"]):
-                errors.append("%s: 成果物 %s #%s が、このタスクの会話の成果物に無い" % (t["id"], dv["kind"], dv["id"]))
+                errors.append("%s: 成果物 %s %s が、このタスクの会話の成果物に無い。GitHub の成果物は repo（owner/name）も写す"
+                              % (t["id"], dv["kind"], artifact_ref(dv)))
     for s in week["sessions"]:
         if s["state"] in ("追記あり", "記録が変わった", "記録を確かめられない") and s["id"] not in covered:
             errors.append("%s: 週の会話がどのタスクにも入っていない。タスクの sessions に足す" % s["id"])
@@ -2315,9 +2322,9 @@ def build_week_view(week, wann, out):
         deliv = []
         for dv in t["deliverables"]:
             seen = [a for sid in sorted(t["sessions"], key=lambda s: (sessions.get(s, {}).get("started") or "", s))
-                    for a in sessions.get(sid, {}).get("artifacts", []) if a["kind"] == dv["kind"] and str(a["id"]) == str(dv["id"])]
+                    for a in sessions.get(sid, {}).get("artifacts", []) if _same_artifact(a, dv)]
             a = seen[-1] if seen else None  # いちばん後に始まった会話で見えた状態
-            deliv.append({"label": "%s #%s" % (dv["kind"], dv["id"]), "status": (a or {}).get("status") or "状態の記録なし"})
+            deliv.append({"label": "%s %s" % (dv["kind"], artifact_ref(dv)), "status": (a or {}).get("status") or "状態の記録なし"})
         links = []
         for sid in t["sessions"]:
             s = sessions.get(sid, {})

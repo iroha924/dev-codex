@@ -93,7 +93,7 @@ REPORT week --since 2026-10-12 --until 2026-10-16
 2. week-input.md を読み、同じフォルダの `week-annotations.json` を書く。形は `scripts/week.schema.json`。
    - タスクは **Work Item ごと**（個人のリポジトリでは GitHub の issue の番号が Work Item の候補に出る）。材料の「Work Item の候補」を見てまとめ、Work Item の無い会話は中身でまとめて work_item を null にする。週の会話（追記のあるもの）は全部、どれかのタスクの sessions に入れる。
    - one_liner は、人に一言で説明できる形で、何をしてどこまで進んだか（成果物があれば番号も）。points は話すこと 3 点ほど（1〜5 点）。
-   - refs は材料の `[<会話の ID>:<項目の ID>]` をそのまま写す。決定（D）を入れると詳細に出る。deliverables は、その会話の成果物にある PR・Work Item だけ。
+   - refs は材料の `[<会話の ID>:<項目の ID>]` をそのまま写す。決定（D）を入れると詳細に出る。deliverables は、その会話の成果物にある PR・Issue・Work Item だけ。材料に `PR owner/name#42` の形で出る GitHub の成果物は、repo に owner/name も写す（別のリポジトリの同じ番号と区別するため）。
    - carry_over は会話ごとの課題（未解決・次に・判断待ち）から、次のスプリントに持ち越すもの。demo_order はスプリントレビューで見せる順。
    - `source_digest` は week.json の `digest` をそのまま写す。
 3. `REPORT week-check <期間>` で違反が 0 件になるまで直し、`REPORT week-render <期間>` で week.html を書く。パスを持ち主に伝える。

@@ -1397,8 +1397,8 @@ class CompressedRecordTest(_Base):
             self.assertEqual(compressed[key], plain[key], key)
 
 
-class WeekRecordStateTest(_Base):
-    """週は保存した report の sources を今の元の会話と照合し、古い追記を黙って「追記あり」にしない。"""
+class _WeekBase(_Base):
+    """会話を抽出して追記を書き、週を流す土台（テストは持たない）。"""
 
     WEEK = ("--since", "2026-10-12", "--until", "2026-10-18")
 
@@ -1474,6 +1474,9 @@ class WeekRecordStateTest(_Base):
         with open(os.path.join(wdir, "week-input.md"), encoding="utf-8") as f:
             text = f.read()
         return week, next(s for s in week["sessions"] if s["id"] == T1), text
+
+class WeekRecordStateTest(_WeekBase):
+    """週は保存した report の sources を今の元の会話と照合し、古い追記を黙って「追記あり」にしない。"""
 
     def test_states(self):
         def removed(paths):
@@ -1649,6 +1652,69 @@ class GhPurposeTest(_Base):
         self.assertEqual((op["route"], op["tool"]), ("command", "gh pr create"))
         op = sr.operation(cmd("gh pr view 1", 0, shell=("pwsh", "-Command")), "2026-10-14T01:20:00.000Z", "t1")
         self.assertEqual((op["external"], op["purpose"]), (True, "参照"))
+
+
+class GitHubWeekTest(_WeekBase):
+    """GitHub の PR・Issue を週の deliverables に repo 付きで載せ、別 repo・ADO の同じ番号と取り違えない。"""
+
+    def make(self):
+        r = Rollout(T1).turn("t1").user("u1", "テストを直して PR を作って")
+        r.item(cmd("gh pr create --fill", 0, oid="c1", output="https://github.com/example/a/pull/42\n"))
+        r.item(cmd("gh issue view 42 -R example/b --json number,title,state,url", 0, oid="c2", output=json.dumps(
+            {"number": 42, "title": "B の issue", "state": "OPEN", "url": "https://github.com/example/b/issues/42"}, ensure_ascii=False)))
+        ado = {"pullRequestId": 42, "title": "ADO の PR", "status": "active"}
+        r.item(mcp("repo_create_pull_request", oid="m1", result={"content": [{"type": "text", "text": json.dumps(ado, ensure_ascii=False)}]}))
+        r.agent("a1", "直しました").end("直しました")
+        self.write(T1, r.text())
+        self.extract_and_annotate()
+        week, row, text = self.week()
+        return week, row, text
+
+    def wann(self, week, deliverables):
+        return {"format_version": "1", "source_digest": week["digest"], "title": "週", "lessons": [], "troubles": [],
+                "carry_over": [], "demo_order": ["T1"],
+                "tasks": [{"id": "T1", "work_item": None, "title": "テスト", "one_liner": "直した", "state": "できた",
+                           "points": ["a"], "sessions": [T1], "deliverables": deliverables, "refs": [T1 + ":R1"],
+                           "failures": [], "lessons": []}]}
+
+    def test_week_carries_github_deliverables(self):
+        week, row, text = self.make()
+        self.assertEqual(row["artifacts"], [
+            {"kind": "Issue", "repo": "example/b", "id": 42, "title": "B の issue", "status": "OPEN"},
+            {"kind": "PR", "id": 42, "title": "ADO の PR", "status": "active"},
+            {"kind": "PR", "repo": "example/a", "id": 42, "title": None, "status": None}])
+        self.assertIn("成果物: Issue example/b#42 B の issue（OPEN）", text)
+        self.assertIn("成果物: PR #42 ADO の PR（active）", text)
+        self.assertIn("成果物: PR example/a#42 （状態の記録なし）", text)
+        good = [{"kind": "PR", "id": "42", "repo": "example/a"}, {"kind": "Issue", "id": "42", "repo": "example/b"},
+                {"kind": "PR", "id": "42"}]
+        self.assertEqual(sr.check_week(self.wann(week, good), week), [])
+        view = sr.build_week_view(week, self.wann(week, good), os.path.join(self.tmp.name, "week"))
+        self.assertEqual(view["tasks"][0]["deliverables"], [
+            {"label": "PR example/a#42", "status": "状態の記録なし"}, {"label": "Issue example/b#42", "status": "OPEN"},
+            {"label": "PR #42", "status": "active"}])
+        wdir = os.path.join(self.tmp.name, "week")
+        with open(os.path.join(wdir, "week-annotations.json"), "w", encoding="utf-8") as f:
+            json.dump(self.wann(week, good), f, ensure_ascii=False)
+        for sub in ("week-check", "week-render"):
+            code, out, err = self.run_cli(sub, "--dir", wdir)
+            self.assertEqual(code, 0, out + err)
+
+    def test_week_check_tells_github_deliverables_apart(self):
+        week, _, _ = self.make()
+        cases = [
+            ({"kind": "PR", "id": "42", "repo": "example/b"}, "T1: 成果物 PR example/b#42 が"),  # 別の repo
+            ({"kind": "Issue", "id": "42"}, "T1: 成果物 Issue #42 が"),  # GitHub のものに repo が無い
+            ({"kind": "Issue", "id": "42", "repo": "example/a"}, "T1: 成果物 Issue example/a#42 が"),  # PR と Issue の取り違え
+            ({"kind": "PR", "id": "42", "repo": None}, None),  # ADO の PR
+        ]
+        for dv, want in cases:
+            with self.subTest(dv=dv):
+                errors = sr.check_week(self.wann(week, [dv]), week)
+                if want is None:
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertTrue(any(e.startswith(want) and "repo" in e for e in errors), errors)
 
 
 if __name__ == "__main__":
