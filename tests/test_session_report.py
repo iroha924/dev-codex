@@ -1567,12 +1567,25 @@ class GitHubArtifactsTest(_Base):
             (json.dumps({"number": 42, "title": "Example", "state": "OPEN"}), []),  # url が無いと、PR か issue か、どこのものか決まらない
             ("PR #42 を作った", []),
             ("作りました: https://github.com/example/sample/pull/42。", [("PR", "example/sample", 42, None, None)]),
+            ("https://github.com/example/sample/pull/42を確認", [("PR", "example/sample", 42, None, None)]),
             ("https://github.com/example/sample/pull/42abc", []),
             (json.dumps({"pullRequestId": 42, "title": "Example", "status": "active"}), [("PR", None, 42, "Example", "active")]),
         ]
         for text, want in cases:
             with self.subTest(text=text):
                 self.assertEqual(sr._artifacts_in(text), want)
+
+    def test_repo_case_does_not_split_the_same_pr(self):
+        # GitHub の owner と repo は大文字小文字を区別しない
+        r = Rollout(T1).turn("t1").user("u1", "PR を作って")
+        r.item(cmd("gh pr create --fill", 0, oid="c1", output="https://github.com/example/sample/pull/42\n"))
+        r.item(cmd("gh pr view 42 --json url,state", 0, oid="c2", output=json.dumps(
+            {"number": 42, "state": "MERGED", "url": "https://github.com/Example/Sample/pull/42"})))
+        r.agent("a1", "作りました").end("作りました")
+        self.write(T1, r.text())
+        rep = self.extract(T1)
+        self.assertEqual([(a["kind"], a["repo"], a["id"], a["status"], a["operations"]) for a in rep["artifacts"]],
+                         [("PR", "example/sample", 42, "MERGED", ["c1", "c2"])])
 
     def test_same_number_in_other_repos_and_ado_stay_apart(self):
         r = Rollout(T1).turn("t1").user("u1", "PR を作って")
@@ -1707,6 +1720,7 @@ class GitHubWeekTest(_WeekBase):
             ({"kind": "Issue", "id": "42"}, "T1: 成果物 Issue #42 が"),  # GitHub のものに repo が無い
             ({"kind": "Issue", "id": "42", "repo": "example/a"}, "T1: 成果物 Issue example/a#42 が"),  # PR と Issue の取り違え
             ({"kind": "PR", "id": "42", "repo": None}, None),  # ADO の PR
+            ({"kind": "PR", "id": "42", "repo": "Example/A"}, None),  # repo の大文字小文字は問わない
         ]
         for dv, want in cases:
             with self.subTest(dv=dv):

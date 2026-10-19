@@ -1122,7 +1122,7 @@ def operation(it, ts, turn_id):
 _PR_URL = re.compile(r"/_git/[^/\s\"']+/pullrequest/(\d+)", re.I)
 _WI_URL = re.compile(r"/_workitems/edit/(\d+)", re.I)
 # GitHub の PR と issue。どのリポジトリの、どちらの番号かは URL でしか決まらない
-_GH_URL = re.compile(r"https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9._-]+)/(pull|issues)/(\d+)\b")
+_GH_URL = re.compile(r"https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9._-]+)/(pull|issues)/(\d+)(?![0-9A-Za-z_])")
 _GH_KIND = {"pull": "PR", "issues": "Issue"}
 
 
@@ -1203,7 +1203,8 @@ def collect_operations(data):
     # 成果物の「最後に見えた状態」は、操作が終わった順に数える（並行の操作は、始まった順と終わった順が違う）
     for op in sorted(operations, key=lambda o: done_at.get(o["id"], o["seq"])):
         for kind, repo, num, title, status in _artifacts_in(raw_outputs.get(op["id"])):
-            a = artifacts.setdefault((kind, repo or "", num), dict({"kind": kind, "id": num, "title": None, "status": None,
+            # GitHub の owner と repo は大文字小文字を区別しないので、鍵では揃える（表示は最初に見えた書き方）
+            a = artifacts.setdefault((kind, (repo or "").lower(), num), dict({"kind": kind, "id": num, "title": None, "status": None,
                                                                     "seen_at": None, "operations": []}, **({"repo": repo} if repo else {})))
             a["title"] = _red(title) or a["title"]
             a["status"] = _red(status) or a["status"]
@@ -2233,7 +2234,8 @@ def cmd_week(args):
 
 def _same_artifact(a, dv):
     """週の成果物と deliverables の 1 件が同じものか。種類・番号・repo（ADO は無い）が全部同じとき。"""
-    return a["kind"] == dv["kind"] and str(a["id"]) == str(dv["id"]) and (a.get("repo") or None) == (dv.get("repo") or None)
+    return (a["kind"] == dv["kind"] and str(a["id"]) == str(dv["id"])
+            and (a.get("repo") or "").lower() == (dv.get("repo") or "").lower())
 
 
 def check_week(wann, week):
