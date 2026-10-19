@@ -1226,7 +1226,8 @@ class WeekTest(_Base):
         self.write(T3, self.session(T3, "2026-10-20T01:00:00Z").text(), day="2026-10-20")  # 期間の外
         self.write(T4, Rollout(T4, source={"subagent": {"thread_spawn": {}}}, start="2026-10-12T02:00:00Z").text(), day="2026-10-12")
         self.write("55555555-5555-4555-8555-555555555555", Rollout("55555555-5555-4555-8555-555555555555", source="exec",
-                   start="2026-10-12T03:00:00Z").text(), day="2026-10-12")  # codex exec の実行は入れない
+                   start="2026-10-12T03:00:00Z").turn("t1").user("u1", "自動の依頼").end("済んだ").text(),
+                   day="2026-10-12")  # codex exec の実行は入れない
         # T1 だけ会話ごとのレポートを作る
         rdir = os.path.join(self.tmp.name, "data", "session-report", T1)
         code, out, err = self.run_cli("extract", T1, "--out", rdir)
@@ -1760,6 +1761,97 @@ class GitHubWeekTest(_WeekBase):
                     self.assertEqual(errors, [])
                 else:
                     self.assertTrue(any(e.startswith(want) and "repo" in e for e in errors), errors)
+
+
+class WeekActivityTest(_WeekBase):
+    """週には期間に持ち主が発言した会話を入れ、追記の項目と成果物は出た時刻が期間に入るものだけを並べる。"""
+
+    LAST, THIS, NEXT = ("2026-10-05", "2026-10-11"), ("2026-10-12", "2026-10-18"), ("2026-10-19", "2026-10-25")
+    A = "aaaaaaaa-0000-4000-8000-000000000001"  # 先週金曜に開始、今週月曜に再開
+    B = "bbbbbbbb-0000-4000-8000-000000000002"  # 今週金曜に開始、翌週月曜に継続
+    C = "cccccccc-0000-4000-8000-000000000003"  # 先々週だけ
+
+    def convo(self, tid, segments):
+        """segments: [(開始 UTC, 持ち主の発言, 操作の項目か None)]。1 本のファイルに続けて書く（同じ会話を後日再開した形）。"""
+        r = Rollout(tid, start=segments[0][0])
+        for n, (start, text, op) in enumerate(segments, 1):
+            r.now = datetime.datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ")
+            r.turn("t%d" % n)
+            if text is not None:
+                r.user("u%d" % n, text)
+            if op is not None:
+                r.item(op)
+            r.agent("a%d" % n, "済んだ").end("済んだ")
+        self.write(tid, r.text(), day=segments[0][0][:10])
+
+    def annotate(self, tid):
+        rdir = os.path.join(self.tmp.name, "data", "session-report", tid)
+        code, _, err = self.run_cli("extract", tid, "--out", rdir)
+        self.assertEqual(code, 0, err)
+        report = sr.read_json(os.path.join(rdir, "report.json"))
+        users = [m["id"] for m in report["messages"] if m["kind"] == "user"]
+        ev = lambda mid: [{"ref": mid, "quote": "の"}]
+        ann = {"format_version": "1", "source_digest": report["digest"], "summary": {"text": "全体の要約", "evidence": ev(users[0])},
+               "chapters": [], "questions": [], "decisions": [], "command_notes": [],
+               "owner_messages": {u: ["R%d" % n] for n, u in enumerate(users, 1)},
+               "requests": [{"id": "R%d" % n, "text": "依頼 %s" % u, "at": u, "lifecycle": "有効", "evidence": ev(u),
+                             "criteria": [{"text": "直す", "origin": "持ち主", "status": "できた", "basis": "", "evidence": ev(u)}]}
+                            for n, u in enumerate(users, 1)],
+               "lessons": [{"id": "L1", "text": "最初の学び", "evidence": ev(users[0])}],
+               "issues": [{"id": "I1", "kind": "次に", "text": "最後の課題", "evidence": ev(users[-1])}]}
+        with open(os.path.join(rdir, "annotations.json"), "w", encoding="utf-8") as f:
+            json.dump(ann, f, ensure_ascii=False)
+
+    def week_of(self, period):
+        wdir = os.path.join(self.tmp.name, "week-" + period[0])
+        code, _, err = self.run_cli("week", "--since", period[0], "--until", period[1], "--dir", wdir)
+        self.assertEqual(code, 0, err)
+        week = sr.read_json(os.path.join(wdir, "week.json"))
+        with open(os.path.join(wdir, "week-input.md"), encoding="utf-8") as f:
+            return {s["id"]: s for s in week["sessions"]}, f.read(), week
+
+    def make(self):
+        pr = lambda n, oid: cmd("gh pr view %d --json url" % n, 0, oid=oid, output=json.dumps({"url": "https://github.com/o/r/pull/%d" % n}))
+        # A: 金曜 15:00 JST と、月曜 10:00 JST
+        self.convo(self.A, [("2026-10-09T06:00:00Z", "A の依頼", pr(1, "c1")), ("2026-10-12T01:00:00Z", "A の続き", pr(2, "c2"))])
+        self.convo(self.B, [("2026-10-16T08:00:00Z", "B の依頼", None), ("2026-10-19T01:00:00Z", "B の続き", None)])
+        self.convo(self.C, [("2026-10-01T01:00:00Z", "C の依頼", None)])
+        self.annotate(self.A)
+
+    def test_sessions_are_picked_by_owner_activity(self):
+        self.make()
+        picked = {name: sorted(self.week_of(period)[0]) for name, period in (("last", self.LAST), ("this", self.THIS), ("next", self.NEXT))}
+        self.assertEqual(picked, {"last": [self.A], "this": sorted([self.A, self.B]), "next": [self.B]})
+
+    def test_items_and_artifacts_follow_the_period(self):
+        self.make()
+        last, last_text, _ = self.week_of(self.LAST)
+        this, this_text, _ = self.week_of(self.THIS)
+        self.assertEqual(sorted(last[self.A]["items"]), ["L1", "R1", "summary"])
+        self.assertEqual(sorted(this[self.A]["items"]), ["I1", "R2", "summary"])
+        self.assertTrue(this[self.A]["items"]["summary"].startswith("会話全体の要約（期間外を含む）: "))
+        self.assertEqual([a["id"] for a in last[self.A]["artifacts"]], [1])
+        self.assertEqual([a["id"] for a in this[self.A]["artifacts"]], [2])
+        self.assertNotIn("[%s:R1]" % self.A, this_text)
+        self.assertIn("[%s:R2]" % self.A, this_text)
+        self.assertIn("追記を作った時点", this_text)
+
+    def test_local_date_boundary(self):
+        d = "dddddddd-0000-4000-8000-000000000004"
+        e = "eeeeeeee-0000-4000-8000-000000000005"
+        self.convo(d, [("2026-10-11T15:00:00Z", "月曜 0:00 JST", None)])
+        self.convo(e, [("2026-10-11T14:59:00Z", "日曜 23:59 JST", None)])
+        self.assertEqual(sorted(self.week_of(self.THIS)[0]), [d])
+        self.assertEqual(sorted(self.week_of(self.LAST)[0]), [e])
+
+    def test_operations_alone_do_not_pick_a_session(self):
+        f = "ffffffff-0000-4000-8000-000000000006"
+        self.convo(f, [("2026-10-09T01:00:00Z", "金曜の依頼", None), ("2026-10-13T01:00:00Z", None, cmd("ls", 0, oid="c9"))])
+        self.assertEqual(self.week_of(self.THIS)[0], {})
+
+    def test_same_material_gives_the_same_week(self):
+        self.make()
+        self.assertEqual(self.week_of(self.THIS)[2]["digest"], self.week_of(self.THIS)[2]["digest"])
 
 
 if __name__ == "__main__":
