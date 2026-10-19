@@ -2325,8 +2325,9 @@ def cmd_week_check(args):
 
 def build_week_view(week, wann, out):
     sessions = {s["id"]: s for s in week["sessions"]}
+    # repo は材料（抽出のときに伏せ字済み）から写したもので、かけ直すと成果物と照合できなくなる
     wann = _redact_except(wann, {"id", "sessions", "refs", "task", "ref", "kind", "state", "work_item", "demo_order",
-                                  "source_digest", "format_version"})
+                                  "source_digest", "format_version", "repo"})
     off = week.get("tz_offset_minutes", 0)
     tasks = []
     for t in wann["tasks"]:

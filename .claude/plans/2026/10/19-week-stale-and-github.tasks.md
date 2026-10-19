@@ -83,6 +83,16 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
   - コミット: `fix(session-report): gh の分類で引用符の中の区切り・PowerShell の &・dry-run の値・コメントの編集と削除を取り違えない (T07)`
   - 結果: red は直す前に `python3.14 tests/test_session_report.py GhPurposeTest` で 7 件失敗（引用符の中の ; と pwsh の & で外部操作にならない、dry-run=true と comment の --delete-last・--edit-last が作成）。直した後は `python3.14 tests/test_session_report.py` → 87 件 OK
 
+- [x] T08: 週の表示で deliverables の repo に伏せ字をかけ直さず、照合を崩さない
+  - 種別: 修正
+  - 計画: S4
+  - 依存: なし
+  - 変更: `skills/session-report/scripts/session_report.py`, `tests/test_session_report.py`
+  - red: `python3.14 tests/test_session_report.py GitHubWeekTest` → 伏せ字済みの repo（トークンのような部分を含む）を写した deliverables が、week-check は通るのに表示で「状態の記録なし」になって失敗する
+  - 完了条件: `python3.14 tests/test_session_report.py` → OK
+  - コミット: `fix(session-report): 週の表示で deliverables の repo に伏せ字をかけ直さない (T08)`
+  - 結果: red は直す前に `python3.14 tests/test_session_report.py GitHubWeekTest` で 1 件失敗（状態が「状態の記録なし」）。直した後は `python3.14 tests/test_session_report.py` → 88 件 OK
+
 ## P3: 取り込み元との差分の記録
 
 - [x] T05: README の「dev-com から取り込んだもの」に、session-search と session-report で個人用に変えたところを足す
@@ -96,6 +106,7 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
 
 ## 記録
 
+- 2026-10-19 / T04 / Codex のレビューで 2 件。F1（build_week_view の _redact_except が deliverables の repo に伏せ字をかけ直し、表示で状態を見失う）は採り、T08 を足した。F2（トークン状の repo 名が伏せ字で区別できない）は T02 の F1 と同じ理由で採らない
 - 2026-10-19 / T03 / Codex のレビューで 5 件。F1（引用符の中の ; で後ろの gh を落とす）・F2（PowerShell の & gh）・F4（--dry-run=true を作成）・F5（comment --delete-last / --edit-last を作成）は採り、T07 を足した。F3（cmd /c で文全体を引用符で包む形）は既存の ado・az の判定と同じ制約で、まれな形なので採らない
 - 2026-10-19 / T02 / Codex のレビューで 3 件。F2（URL の直後の日本語で取りこぼす）と F3（repo の大文字小文字で同じ PR が分かれる）は採り、T06 を足した。F2 の後半（42-draft・42.json も拾う）は GitHub に無い URL なので採らない。F1（52 文字のトークン状の repo 名が伏せ字で区別できなくなる）は、repo を伏せ字から外すとツールの出力の安全網も外れ、起きる条件も極端なので採らない
 - 2026-10-19 / T01 / Codex のタスクごとのレビューは指摘 0 件（Codex 側は読み取り専用でテストを流せず、メモリ上で 40 ケースを確認） / 採るものなし

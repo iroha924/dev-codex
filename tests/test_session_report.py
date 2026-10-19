@@ -1722,6 +1722,18 @@ class GitHubWeekTest(_WeekBase):
             code, out, err = self.run_cli(sub, "--dir", wdir)
             self.assertEqual(code, 0, out + err)
 
+    def test_redacted_repo_keeps_matching_in_the_view(self):
+        # 材料の repo は抽出のときに伏せ字済み。表示でもう一度かけると、写した deliverables と合わなくなる
+        repo = sr.ss.redact("test/SoxjRs0wMmb2AyRUBAbtBH_" + "g" * 76)
+        self.assertNotEqual(sr.ss.redact(repo), repo)
+        week = {"since": "2026-10-12", "until": "2026-10-16", "tz_offset_minutes": 540, "digest": "d", "sessions": [
+            {"id": T1, "state": "追記あり", "started": "2026-10-14T01:00:00Z", "title": "t", "work_items": [], "items": {"R1": "x"},
+             "artifacts": [{"kind": "PR", "repo": repo, "id": 42, "title": "x", "status": "MERGED"}], "report_html": None}]}
+        w = self.wann(week, [{"kind": "PR", "id": "42", "repo": repo}])
+        self.assertEqual(sr.check_week(w, week), [])
+        view = sr.build_week_view(week, w, os.path.join(self.tmp.name, "week"))
+        self.assertEqual(view["tasks"][0]["deliverables"][0]["status"], "MERGED")
+
     def test_week_check_tells_github_deliverables_apart(self):
         week, _, _ = self.make()
         cases = [
