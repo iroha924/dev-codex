@@ -924,22 +924,30 @@ def _gh_purpose(words):
         info["purpose"] = "参照"
     if group == "pr" and sub == "create" and any(w.split("=", 1)[0] == "--dry-run" for w in rest):
         info["purpose"] = "不明"  # 作らずに中身を出す。git の push はありうる
-    if sub == "comment" and "--delete-last" in rest:
-        info["purpose"] = "削除"
-    elif sub == "comment" and "--edit-last" in rest:
-        info["purpose"] = "不明" if "--create-if-none" in rest else "更新"  # 無ければ作る
+    if sub == "comment" and any(w.split("=", 1)[0] in ("--delete-last", "--edit-last") for w in rest):
+        info["purpose"] = "不明"  # 既存のコメントの編集・削除（作ることもある）。本文の値とフラグを読み分けない
     return info
 
 
 def _gh_part(script, shell):
-    """連結した文のどこかの部分が gh で始まるか。"""
-    for part in _COMPOUND[shell].split(script):
-        # 引用符の中の区切り記号で切れた部分は語に分けられないので、空白で分ける
-        words = _split(part.strip(), shell) or part.split()
-        if words and words[0] in ("&", "."):
-            words = words[1:]
-        if words and _base(words[0].strip("\"'")) == "gh":
-            return True
+    """連結した文で、コマンドの位置に gh があるか。区切りは shlex に任せ、引用符の中の記号では区切らない。"""
+    import shlex
+    try:
+        lex = shlex.shlex(script.replace("\n", " ; "), posix=shell == "posix", punctuation_chars=True)
+        lex.whitespace_split = True
+        tokens = list(lex)
+    except ValueError:
+        return False  # 引用符が閉じていない
+    head = True
+    for t in tokens:
+        if set(t) <= set(lex.punctuation_chars):  # ; && | ( などの後はコマンドの位置
+            head = True
+        elif head and t == ".":
+            continue  # PowerShell の呼び出しの記号
+        else:
+            if head and _base(t.strip("\"'")) == "gh":
+                return True
+            head = False
     return False
 
 

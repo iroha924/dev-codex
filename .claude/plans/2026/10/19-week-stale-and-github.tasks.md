@@ -93,6 +93,16 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
   - コミット: `fix(session-report): 週の表示で deliverables の repo に伏せ字をかけ直さない (T08)`
   - 結果: red は直す前に `python3.14 tests/test_session_report.py GitHubWeekTest` で 1 件失敗（状態が「状態の記録なし」）。直した後は `python3.14 tests/test_session_report.py` → 88 件 OK
 
+- [x] T09: gh の分類で、引用符の中の gh を外部操作と誤検知せず、comment の編集・削除は値の形によらず不明にする
+  - 種別: 修正
+  - 計画: S3
+  - 依存: なし
+  - 変更: `skills/session-report/scripts/session_report.py`, `tests/test_session_report.py`
+  - red: `python3.14 tests/test_session_report.py GhPurposeTest` → `echo 'example; gh pr create --fill'` が外部操作になり、`gh pr comment 42 --delete-last=true --yes` が「作成」、`gh pr comment 42 --body '--delete-last'` が「削除」で失敗する
+  - 完了条件: `python3.14 tests/test_session_report.py` → OK
+  - コミット: `fix(session-report): gh の連結の判定を shlex に任せ、comment の編集・削除は不明にする (T09)`
+  - 結果: red は直す前に `python3.14 tests/test_session_report.py GhPurposeTest` で 5 件失敗（引用符の中の gh が外部操作、comment の --delete-last=true が作成、本文の '--delete-last' が削除など）。直した後は `python3.14 tests/test_session_report.py` → 88 件 OK
+
 ## P3: 取り込み元との差分の記録
 
 - [x] T05: README の「dev-com から取り込んだもの」に、session-search と session-report で個人用に変えたところを足す
@@ -106,6 +116,7 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
 
 ## 記録
 
+- 2026-10-19 / 全差分 / Codex の全差分レビューで 3 件（どれも T07 の gh の判定）。F3（引用符の中の ; の後ろの gh を外部操作と誤検知。T07 の空白で分ける逃げ道が原因）と F1・F2（comment の --delete-last=true を作成、本文の '--delete-last' を削除）を採り、T09 を足した。comment の編集・削除は値の解釈をやめて不明にする（T07 で決めた削除・更新から変える）
 - 2026-10-19 / T04 / Codex のレビューで 2 件。F1（build_week_view の _redact_except が deliverables の repo に伏せ字をかけ直し、表示で状態を見失う）は採り、T08 を足した。F2（トークン状の repo 名が伏せ字で区別できない）は T02 の F1 と同じ理由で採らない
 - 2026-10-19 / T03 / Codex のレビューで 5 件。F1（引用符の中の ; で後ろの gh を落とす）・F2（PowerShell の & gh）・F4（--dry-run=true を作成）・F5（comment --delete-last / --edit-last を作成）は採り、T07 を足した。F3（cmd /c で文全体を引用符で包む形）は既存の ado・az の判定と同じ制約で、まれな形なので採らない
 - 2026-10-19 / T02 / Codex のレビューで 3 件。F2（URL の直後の日本語で取りこぼす）と F3（repo の大文字小文字で同じ PR が分かれる）は採り、T06 を足した。F2 の後半（42-draft・42.json も拾う）は GitHub に無い URL なので採らない。F1（52 文字のトークン状の repo 名が伏せ字で区別できなくなる）は、repo を伏せ字から外すとツールの出力の安全網も外れ、起きる条件も極端なので採らない

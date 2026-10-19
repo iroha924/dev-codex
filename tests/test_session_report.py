@@ -1656,9 +1656,12 @@ class GhPurposeTest(_Base):
             ("echo hi && ls", (False, None)),
             ('cd repo && gh pr comment 1 -b "a; b"', (True, "不明")),  # 引用符の中の ; で区切っても、後ろの gh を落とさない
             ("gh pr create --dry-run=true", (True, "不明")),
-            ("gh pr comment 1 --delete-last --yes", (True, "削除")),
-            ("gh issue comment 1 --edit-last -b hello", (True, "更新")),
-            ("gh issue comment 1 --edit-last --create-if-none -b hello", (True, "不明")),
+            ("echo 'example; gh pr create --fill'", (False, None)),  # 引用符の中の gh はコマンドではない
+            ("x=$(gh pr view 1 --json url)", (True, "不明")),
+            ("gh pr comment 1 --delete-last --yes", (True, "不明")),  # 既存のコメントの編集・削除は、値の形を読み分けない
+            ("gh pr comment 42 --delete-last=true --yes", (True, "不明")),
+            ("gh issue comment 1 --edit-last -b hello", (True, "不明")),
+            ("gh pr comment 42 --body '--delete-last'", (True, "不明")),
         ]
         for script, want in cases:
             with self.subTest(script=script):
