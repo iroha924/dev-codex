@@ -78,7 +78,7 @@ approved_at: 2026-10-19
 
 ### #4 gh の操作の分類（`_gh_purpose(words)`）
 
-- 連結した文（既存の `_COMPOUND` に当たるもの）は、記号で区切った各部分の先頭の単語を見て、gh で始まる部分が 1 つでもあれば external=true・目的「不明」。下の除外より先に判定する。シェル全体の構文解析はしない
+- 連結した文（既存の `_COMPOUND` に当たるもの）は、文のどこかに単語の `gh`（`gh.exe` を含む）があれば external=true・目的「不明」。下の除外より先に判定する。シェルの構文（引用符・コメント・コマンド置換）は解釈しないので、`echo 'gh …'` のような文字列も外部操作（不明）に数える
 - `gh` の直後の 2 単語（group と sub）がどちらもフラグでないときだけ読む。それ以外の gh は「不明」
 - pr: create→作成（`--dry-run` があれば不明）、comment・review→作成、edit・ready・merge・close・reopen→更新、view・list・status・diff・checks→参照、checkout→外部操作にしない
 - issue: create・comment→作成、edit・close・reopen・transfer・pin・unpin・lock・unlock→更新、delete→削除、view・list・status→参照
@@ -137,3 +137,4 @@ approved_at: 2026-10-19
 なし
 
 ## 変更履歴
+2026-10-19 / 連結した文の gh を「各部分の先頭の単語」から「文のどこかの単語」に変えた / 先頭を見る判定は、引用符・コメント・コマンド置換で取りこぼしと誤検知を直すたびに別の穴が開き、修正が新しい欠陥を生むのが 2 回続いた（T07・T09）。取りこぼしを無くし、誤検知は「不明」に数える / 持ち主が選んだ（Go 済み）

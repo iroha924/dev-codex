@@ -929,26 +929,13 @@ def _gh_purpose(words):
     return info
 
 
-def _gh_part(script, shell):
-    """連結した文で、コマンドの位置に gh があるか。区切りは shlex に任せ、引用符の中の記号では区切らない。"""
-    import shlex
-    try:
-        lex = shlex.shlex(script.replace("\n", " ; "), posix=shell == "posix", punctuation_chars=True)
-        lex.whitespace_split = True
-        tokens = list(lex)
-    except ValueError:
-        return False  # 引用符が閉じていない
-    head = True
-    for t in tokens:
-        if set(t) <= set(lex.punctuation_chars):  # ; && | ( などの後はコマンドの位置
-            head = True
-        elif head and t == ".":
-            continue  # PowerShell の呼び出しの記号
-        else:
-            if head and _base(t.strip("\"'")) == "gh":
-                return True
-            head = False
-    return False
+# 連結した文の中の gh。シェルの構文（引用符・コメント・コマンド置換）は読まず、単語があるかだけを見る
+_GH_WORD = re.compile(r"(?<![\w.-])gh(?:\.exe)?(?![\w.-])", re.I)
+
+
+def _gh_part(script):
+    """連結した文のどこかに gh という単語があるか。文字列の中の gh も数える（取りこぼすより不明に数える）。"""
+    return bool(_GH_WORD.search(script))
 
 
 def _mcp_purpose(it):
@@ -1103,7 +1090,7 @@ def operation(it, ts, turn_id):
         words = _split(script, shell) or []
         ext = _ado_purpose(words) or _az_purpose(words) or _gh_purpose(words)
         if _compound(script, shell):
-            if not ext and _gh_part(script, shell):
+            if not ext and _gh_part(script):
                 ext = {"tool": "gh", "method": None}  # 先頭が gh auth などでも、後ろの gh は GitHub に触れうる
             if ext:
                 ext["purpose"] = "不明"  # 連結したコマンドは、どの操作の目的かを 1 つに決めない

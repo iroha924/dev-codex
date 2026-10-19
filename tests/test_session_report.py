@@ -1656,8 +1656,15 @@ class GhPurposeTest(_Base):
             ("echo hi && ls", (False, None)),
             ('cd repo && gh pr comment 1 -b "a; b"', (True, "不明")),  # 引用符の中の ; で区切っても、後ろの gh を落とさない
             ("gh pr create --dry-run=true", (True, "不明")),
-            ("echo 'example; gh pr create --fill'", (False, None)),  # 引用符の中の gh はコマンドではない
+            # 連結した文は構文を読まない。gh という単語があれば、文字列の中でも外部操作（不明）に数える
+            ("echo 'example; gh pr create --fill'", (True, "不明")),
+            ('echo ";" gh pr create --fill', (True, "不明")),
             ("x=$(gh pr view 1 --json url)", (True, "不明")),
+            ("echo hi # note\ngh pr view 1", (True, "不明")),
+            ('echo "$(gh pr view 1)"', (True, "不明")),
+            ("echo `gh pr view 1`", (True, "不明")),
+            ('echo hi\ngh pr view 1\necho "unterminated', (True, "不明")),
+            ("echo high && ls ./ghost", (False, None)),
             ("gh pr comment 1 --delete-last --yes", (True, "不明")),  # 既存のコメントの編集・削除は、値の形を読み分けない
             ("gh pr comment 42 --delete-last=true --yes", (True, "不明")),
             ("gh issue comment 1 --edit-last -b hello", (True, "不明")),
