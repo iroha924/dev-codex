@@ -110,7 +110,7 @@ writable_roots = ["/Users/<ユーザー名>/.local/share/dev-codex"]
 
 2026-09-21 に、記録から起動回数を数えて役を絞った（382 session 中、ほかの役の起動は 0 回）。**構造を足すと、その構造を使った記録が残り、それが必要だった証拠に見える。**
 
-**役の TOML では、書き込みも Web 検索も制限できない。**子は親の sandbox・承認・設定を継ぎ、ロールで効くのは `developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（[role.rs](https://github.com/openai/codex/blob/d27764b82f7118f674371e6d6e76271d9d606edb/codex-rs/core/src/agent/role.rs)、2026-10-09 に確認。公式の subagents のページは `sandbox_mode` を書けると説明しており、ソースと食い違う）。効くキーの外は `tests/test_install.py` の `CodexAgentKeysTest` が落とす。書き換えないことは役の指示で頼んでいるだけである。
+**役の TOML では、書き込みも Web 検索も制限できない。**子は親の sandbox・承認・設定を継ぎ、ロールで効くのは `developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（[role.rs](https://github.com/openai/codex/blob/d27764b82f7118f674371e6d6e76271d9d606edb/codex-rs/core/src/agent/role.rs)、2026-10-09 に確認。[公式の subagents のページ](https://learn.chatgpt.com/docs/agent-configuration/subagents)も、役の TOML の `sandbox_mode` などは親を上書きしないと書いている（2026-10-19 に確認））。効くキーの外は `tests/test_install.py` の `CodexAgentKeysTest` が落とす。書き換えないことは役の指示で頼んでいるだけである。
 
 **read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で `git add` が通った）。対話で「常に許可」した `git commit`・`git push` などがそこに溜まり、サブエージェントの read-only も抜ける。効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことはしない（対話の使い勝手を落とし、全プロジェクトに効くため）。
 

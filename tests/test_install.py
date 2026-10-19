@@ -361,8 +361,8 @@ class CodexAgentDeploymentTest(unittest.TestCase):
 # ロール TOML のうち、子のエージェントに実際に効くキー。openai/codex の d27764b82f71 の
 # codex-rs/core/src/agent/role.rs の AgentRoleOverrides（2026-10-09 に確認）と、
 # ロールのメタデータ（agent-roles の agent_role_config.rs）。sandbox_mode・web_search・
-# mcp_servers は読み込めても子に効かず、子は親の sandbox と設定を継ぐ。公式の subagents
-# ページは sandbox_mode を書けると説明しており、ソースと食い違う。features と skills は
+# mcp_servers は読み込めても子に効かず、子は親の sandbox と設定を継ぐ（公式の subagents
+# ページも同じことを書いている。2026-10-19 に確認）。features と skills は
 # 無効化の向きにだけ効く。Codex の新しいリリースが出たら role.rs を見直す（cli.md）。
 CODEX_ROLE_KEYS = {
     "name",
