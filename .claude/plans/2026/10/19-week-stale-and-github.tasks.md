@@ -22,7 +22,7 @@ base: main
 
 抽出の後に元の会話が変わった・照合できない会話を、週のレポートで「追記あり」と区別して知らせる。
 
-- [ ] T01: 週で report の sources を元の会話と照合し、記録が変わった・確かめられない会話を知らせる
+- [x] T01: 週で report の sources を元の会話と照合し、記録が変わった・確かめられない会話を知らせる
   - 種別: 修正
   - 計画: S1
   - 依存: なし
@@ -30,6 +30,7 @@ base: main
   - red: `python3.14 tests/test_session_report.py WeekRecordStateTest` → 抽出後に元の会話へ書き足したケースで、状態が「記録が変わった」でなく「追記あり」のため失敗する
   - 完了条件: `python3.14 tests/test_session_report.py` → OK（WeekRecordStateTest の組み合わせと、week の前後で annotations.json・overrides.json・report.json が変わらないことを含む）
   - コミット: `fix(session-report): 週で元の会話を report の sources と照合し、変わった・確かめられない会話を追記ありにしない (#2)`
+  - 結果: red は直す前に `python3.14 tests/test_session_report.py WeekRecordStateTest` で 6 件失敗（書き足した会話が「追記あり」、前半を消した・欠けた会話が「追記あり」など）。直した後は `python3.14 tests/test_session_report.py` → 80 件 OK、`python3.14 evals/session-report/fixtures.py week --twice` → 違反 0 件・同じバイト列
 
 ## P2: GitHub の PR・issue と gh の操作を拾う（#4）
 

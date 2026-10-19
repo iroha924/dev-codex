@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1394,6 +1395,158 @@ class CompressedRecordTest(_Base):
         self.assertEqual(compressed["sources"][0]["path"], path + ".zst")
         for key in ("session", "turns", "messages", "operations", "artifacts"):
             self.assertEqual(compressed[key], plain[key], key)
+
+
+class WeekRecordStateTest(_Base):
+    """週は保存した report の sources を今の元の会話と照合し、古い追記を黙って「追記あり」にしない。"""
+
+    WEEK = ("--since", "2026-10-12", "--until", "2026-10-18")
+
+    def setUp(self):
+        super().setUp()
+        self.rdir = os.path.join(self.tmp.name, "data", "session-report", T1)
+
+    def plain(self):
+        r = Rollout(T1).turn("t1").user("u1", "テストを直して").agent("a1", "直しました").end("直しました")
+        return self.write(T1, r.text())
+
+    def revert(self):
+        """前半のファイル（名前は T1）と、その続きのファイル（名前は T2、中の会話は T1）。"""
+        first = Rollout(T1).turn("t1").user("u1", "テストを直して").agent("a1", "直しました").end("直しました")
+        cut = len(first.text().encode("utf-8"))
+        first.turn("t2").user("u2", "取り消した依頼").end("取り消した")
+        prefix = self.write(T1, first.text())
+        cont = Rollout(T1)
+        cont.lines[0] = line(cont.ts(), "session_meta", {"id": T1, "cwd": "C:\\w", "history_mode": "paginated",
+                                                         "history_base": {"thread_id": T1, "end_ordinal_exclusive": 6,
+                                                                          "end_byte_offset": cut}})
+        cont.turn("t3").user("u3", "やり直した依頼").agent("a3", "やり直した").end("やり直した")
+        newer = self.write(T2, cont.text())
+        os.utime(prefix, (1000, 1000))
+        os.utime(newer, (2000, 2000))
+        return prefix, newer
+
+    def missing_prefix(self):
+        """抽出した時点で、revert の前半のファイルが無い会話。"""
+        r = Rollout(T1)
+        r.lines[0] = line(r.ts(), "session_meta", {"id": T1, "cwd": "C:\\w", "history_mode": "paginated",
+                                                   "history_base": {"thread_id": T3, "end_ordinal_exclusive": 1,
+                                                                    "end_byte_offset": 10}})
+        r.turn("t1").user("u1", "テストを直して").agent("a1", "直しました").end("直しました")
+        return self.write(T1, r.text())
+
+    def extract_and_annotate(self, ann="ok"):
+        code, _, err = self.run_cli("extract", T1, "--out", self.rdir)
+        self.assertEqual(code, 0, err)
+        report = sr.read_json(os.path.join(self.rdir, "report.json"))
+        if ann is None:
+            return
+        user = next(m["id"] for m in report["messages"] if m["kind"] == "user")
+        ev = [{"ref": user, "quote": "テスト"}]
+        body = {"format_version": "1", "source_digest": report["digest"] if ann != "digest" else "0" * 64,
+                "summary": {"text": "テストを直した", "evidence": ev}, "chapters": [], "questions": [], "lessons": [],
+                "command_notes": [], "decisions": [], "issues": [],
+                "owner_messages": {m["id"]: ["R1"] for m in report["messages"] if m["kind"] == "user"},
+                "requests": [{"id": "R1", "text": "テストを直す", "at": user, "lifecycle": "有効", "evidence": ev,
+                              "criteria": [{"text": "直す", "origin": "持ち主", "status": "できた", "basis": "", "evidence": ev}]}]}
+        with open(os.path.join(self.rdir, "annotations.json"), "w", encoding="utf-8") as f:
+            f.write("{broken" if ann == "broken" else json.dumps(body, ensure_ascii=False))
+
+    def append(self, path):
+        with open(path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(item("2026-10-14T05:00:00Z", "t9", {"type": "UserMessage", "id": "u9", "content": [
+                {"type": "text", "text": "追加条件: まだ失敗しています。完了扱いを取り消してください。"}]}) + "\n")
+
+    def compress(self, path):
+        if zstd is None:
+            self.skipTest("compression.zstd が無い")
+        with open(path, "rb") as f:
+            packed = zstd.compress(f.read())
+        os.remove(path)
+        with open(path + ".zst", "wb") as f:
+            f.write(packed)
+
+    def week(self):
+        wdir = os.path.join(self.tmp.name, "week")
+        code, _, err = self.run_cli("week", *self.WEEK, "--dir", wdir)
+        self.assertEqual(code, 0, err)
+        week = sr.read_json(os.path.join(wdir, "week.json"))
+        with open(os.path.join(wdir, "week-input.md"), encoding="utf-8") as f:
+            text = f.read()
+        return week, next(s for s in week["sessions"] if s["id"] == T1), text
+
+    def test_states(self):
+        def removed(paths):
+            os.remove(paths[0])
+
+        cases = [  # (会話の作り方, 追記, 抽出の後にすること, 状態)
+            (self.plain, "ok", None, "追記あり"),
+            (self.plain, "ok", self.append, "記録が変わった"),
+            (self.plain, "ok", self.compress, "追記あり"),
+            (self.revert, "ok", None, "追記あり"),
+            (self.revert, "ok", removed, "記録を確かめられない"),
+            (self.missing_prefix, "ok", None, "記録を確かめられない"),
+            (self.plain, "digest", None, "記録が変わった"),
+            (self.revert, "digest", removed, "記録を確かめられない"),
+            (self.plain, None, self.append, "追記なし"),
+            (self.plain, "broken", self.append, "追記なし"),
+        ]
+        for make, ann, after, want in cases:
+            with self.subTest(make=make.__name__, ann=ann, after=after and after.__name__):
+                for d in (self.home, os.path.join(self.tmp.name, "data")):
+                    shutil.rmtree(d, ignore_errors=True)
+                made = make()
+                self.extract_and_annotate(ann)
+                if after is not None:
+                    after(made)
+                _, row, text = self.week()
+                self.assertEqual(row["state"], want)
+                self.assertIn("## 会話 %s（2026-10-14、%s）" % (T1, want), text)
+                if want in ("記録が変わった", "記録を確かめられない") and ann != "broken" and ann is not None:
+                    self.assertIn("R1", row["items"])  # 追記は古いまま材料に入れる
+
+    def test_appended_record_changes_the_week(self):
+        path = self.plain()
+        self.extract_and_annotate()
+        before, row, _ = self.week()
+        self.assertEqual(row["state"], "追記あり")
+        again, _, _ = self.week()
+        self.assertEqual(again["digest"], before["digest"])  # 元の会話が変わらなければ、同じ材料になる
+        self.append(path)
+        after, row, _ = self.week()
+        self.assertEqual(row["state"], "記録が変わった")
+        self.assertNotEqual(after["digest"], before["digest"])
+
+    def test_tasks_must_take_sessions_with_annotations(self):
+        path = self.plain()
+        self.extract_and_annotate()
+        for state in ("追記あり", "記録が変わった", "記録を確かめられない"):
+            with self.subTest(state=state):
+                week, _, _ = self.week()
+                week["sessions"][0]["state"] = state
+                w = {"format_version": "1", "source_digest": week["digest"], "title": "週", "lessons": [], "troubles": [],
+                     "carry_over": [], "demo_order": [], "tasks": []}
+                self.assertTrue(any(e.startswith("%s: 週の会話がどのタスクにも入っていない" % T1) for e in sr.check_week(w, week)))
+
+    def test_week_does_not_write_saved_files(self):
+        path = self.plain()
+        self.extract_and_annotate()
+        with open(os.path.join(self.rdir, "overrides.json"), "w", encoding="utf-8") as f:
+            json.dump({"format_version": "1", "overrides": []}, f)
+        self.append(path)
+        names = ("report.json", "annotations.json", "overrides.json")
+
+        def snapshot():
+            out = {}
+            for n in names:
+                p = os.path.join(self.rdir, n)
+                with open(p, "rb") as f:
+                    out[n] = (f.read(), os.stat(p).st_mtime_ns)
+            return out
+
+        before = snapshot()
+        self.week()
+        self.assertEqual(snapshot(), before)
 
 
 if __name__ == "__main__":
