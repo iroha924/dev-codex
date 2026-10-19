@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1394,6 +1395,371 @@ class CompressedRecordTest(_Base):
         self.assertEqual(compressed["sources"][0]["path"], path + ".zst")
         for key in ("session", "turns", "messages", "operations", "artifacts"):
             self.assertEqual(compressed[key], plain[key], key)
+
+
+class _WeekBase(_Base):
+    """会話を抽出して追記を書き、週を流す土台（テストは持たない）。"""
+
+    WEEK = ("--since", "2026-10-12", "--until", "2026-10-18")
+
+    def setUp(self):
+        super().setUp()
+        self.rdir = os.path.join(self.tmp.name, "data", "session-report", T1)
+
+    def plain(self):
+        r = Rollout(T1).turn("t1").user("u1", "テストを直して").agent("a1", "直しました").end("直しました")
+        return self.write(T1, r.text())
+
+    def revert(self):
+        """前半のファイル（名前は T1）と、その続きのファイル（名前は T2、中の会話は T1）。"""
+        first = Rollout(T1).turn("t1").user("u1", "テストを直して").agent("a1", "直しました").end("直しました")
+        cut = len(first.text().encode("utf-8"))
+        first.turn("t2").user("u2", "取り消した依頼").end("取り消した")
+        prefix = self.write(T1, first.text())
+        cont = Rollout(T1)
+        cont.lines[0] = line(cont.ts(), "session_meta", {"id": T1, "cwd": "C:\\w", "history_mode": "paginated",
+                                                         "history_base": {"thread_id": T1, "end_ordinal_exclusive": 6,
+                                                                          "end_byte_offset": cut}})
+        cont.turn("t3").user("u3", "やり直した依頼").agent("a3", "やり直した").end("やり直した")
+        newer = self.write(T2, cont.text())
+        os.utime(prefix, (1000, 1000))
+        os.utime(newer, (2000, 2000))
+        return prefix, newer
+
+    def missing_prefix(self):
+        """抽出した時点で、revert の前半のファイルが無い会話。"""
+        r = Rollout(T1)
+        r.lines[0] = line(r.ts(), "session_meta", {"id": T1, "cwd": "C:\\w", "history_mode": "paginated",
+                                                   "history_base": {"thread_id": T3, "end_ordinal_exclusive": 1,
+                                                                    "end_byte_offset": 10}})
+        r.turn("t1").user("u1", "テストを直して").agent("a1", "直しました").end("直しました")
+        return self.write(T1, r.text())
+
+    def extract_and_annotate(self, ann="ok"):
+        code, _, err = self.run_cli("extract", T1, "--out", self.rdir)
+        self.assertEqual(code, 0, err)
+        report = sr.read_json(os.path.join(self.rdir, "report.json"))
+        if ann is None:
+            return
+        user = next(m["id"] for m in report["messages"] if m["kind"] == "user")
+        ev = [{"ref": user, "quote": "テスト"}]
+        body = {"format_version": "1", "source_digest": report["digest"] if ann != "digest" else "0" * 64,
+                "summary": {"text": "テストを直した", "evidence": ev}, "chapters": [], "questions": [], "lessons": [],
+                "command_notes": [], "decisions": [], "issues": [],
+                "owner_messages": {m["id"]: ["R1"] for m in report["messages"] if m["kind"] == "user"},
+                "requests": [{"id": "R1", "text": "テストを直す", "at": user, "lifecycle": "有効", "evidence": ev,
+                              "criteria": [{"text": "直す", "origin": "持ち主", "status": "できた", "basis": "", "evidence": ev}]}]}
+        with open(os.path.join(self.rdir, "annotations.json"), "w", encoding="utf-8") as f:
+            f.write("{broken" if ann == "broken" else json.dumps(body, ensure_ascii=False))
+
+    def append(self, path):
+        with open(path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(item("2026-10-14T05:00:00Z", "t9", {"type": "UserMessage", "id": "u9", "content": [
+                {"type": "text", "text": "追加条件: まだ失敗しています。完了扱いを取り消してください。"}]}) + "\n")
+
+    def compress(self, path):
+        if zstd is None:
+            self.skipTest("compression.zstd が無い")
+        with open(path, "rb") as f:
+            packed = zstd.compress(f.read())
+        os.remove(path)
+        with open(path + ".zst", "wb") as f:
+            f.write(packed)
+
+    def week(self):
+        wdir = os.path.join(self.tmp.name, "week")
+        code, _, err = self.run_cli("week", *self.WEEK, "--dir", wdir)
+        self.assertEqual(code, 0, err)
+        week = sr.read_json(os.path.join(wdir, "week.json"))
+        with open(os.path.join(wdir, "week-input.md"), encoding="utf-8") as f:
+            text = f.read()
+        return week, next(s for s in week["sessions"] if s["id"] == T1), text
+
+class WeekRecordStateTest(_WeekBase):
+    """週は保存した report の sources を今の元の会話と照合し、古い追記を黙って「追記あり」にしない。"""
+
+    def test_states(self):
+        def removed(paths):
+            os.remove(paths[0])
+
+        cases = [  # (会話の作り方, 追記, 抽出の後にすること, 状態)
+            (self.plain, "ok", None, "追記あり"),
+            (self.plain, "ok", self.append, "記録が変わった"),
+            (self.plain, "ok", self.compress, "追記あり"),
+            (self.revert, "ok", None, "追記あり"),
+            (self.revert, "ok", removed, "記録を確かめられない"),
+            (self.missing_prefix, "ok", None, "記録を確かめられない"),
+            (self.plain, "digest", None, "記録が変わった"),
+            (self.revert, "digest", removed, "記録を確かめられない"),
+            (self.plain, None, self.append, "追記なし"),
+            (self.plain, "broken", self.append, "追記なし"),
+        ]
+        for make, ann, after, want in cases:
+            with self.subTest(make=make.__name__, ann=ann, after=after and after.__name__):
+                for d in (self.home, os.path.join(self.tmp.name, "data")):
+                    shutil.rmtree(d, ignore_errors=True)
+                made = make()
+                self.extract_and_annotate(ann)
+                if after is not None:
+                    after(made)
+                _, row, text = self.week()
+                self.assertEqual(row["state"], want)
+                self.assertIn("## 会話 %s（2026-10-14、%s）" % (T1, want), text)
+                if want in ("記録が変わった", "記録を確かめられない") and ann != "broken" and ann is not None:
+                    self.assertIn("R1", row["items"])  # 追記は古いまま材料に入れる
+
+    def test_appended_record_changes_the_week(self):
+        path = self.plain()
+        self.extract_and_annotate()
+        before, row, _ = self.week()
+        self.assertEqual(row["state"], "追記あり")
+        again, _, _ = self.week()
+        self.assertEqual(again["digest"], before["digest"])  # 元の会話が変わらなければ、同じ材料になる
+        self.append(path)
+        after, row, _ = self.week()
+        self.assertEqual(row["state"], "記録が変わった")
+        self.assertNotEqual(after["digest"], before["digest"])
+
+    def test_tasks_must_take_sessions_with_annotations(self):
+        path = self.plain()
+        self.extract_and_annotate()
+        for state in ("追記あり", "記録が変わった", "記録を確かめられない"):
+            with self.subTest(state=state):
+                week, _, _ = self.week()
+                week["sessions"][0]["state"] = state
+                w = {"format_version": "1", "source_digest": week["digest"], "title": "週", "lessons": [], "troubles": [],
+                     "carry_over": [], "demo_order": [], "tasks": []}
+                self.assertTrue(any(e.startswith("%s: 週の会話がどのタスクにも入っていない" % T1) for e in sr.check_week(w, week)))
+
+    def test_week_does_not_write_saved_files(self):
+        path = self.plain()
+        self.extract_and_annotate()
+        with open(os.path.join(self.rdir, "overrides.json"), "w", encoding="utf-8") as f:
+            json.dump({"format_version": "1", "overrides": []}, f)
+        self.append(path)
+        names = ("report.json", "annotations.json", "overrides.json")
+
+        def snapshot():
+            out = {}
+            for n in names:
+                p = os.path.join(self.rdir, n)
+                with open(p, "rb") as f:
+                    out[n] = (f.read(), os.stat(p).st_mtime_ns)
+            return out
+
+        before = snapshot()
+        self.week()
+        self.assertEqual(snapshot(), before)
+
+
+class GitHubArtifactsTest(_Base):
+    """GitHub の PR・issue を、URL（出力の中と gh の JSON の url）から repo 付きで拾う。番号だけからは拾わない。"""
+
+    def test_urls_and_gh_json(self):
+        pr = {"number": 42, "title": "Example", "state": "OPEN", "url": "https://github.com/example/sample/pull/42"}
+        cases = [
+            ("Creating pull request\nhttps://github.com/example/sample/pull/42\n", [("PR", "example/sample", 42, None, None)]),
+            ("https://github.com/example/sample/issues/7", [("Issue", "example/sample", 7, None, None)]),
+            ("見て: https://github.com/example/sample/pull/42/files#diff-1", [("PR", "example/sample", 42, None, None)]),
+            (json.dumps(pr), [("PR", "example/sample", 42, "Example", "OPEN"), ("PR", "example/sample", 42, None, None)]),
+            (json.dumps([{"number": 1, "url": "https://github.com/o/a/pull/1"}, {"number": 1, "url": "https://github.com/o/b/issues/1"}]),
+             [("PR", "o/a", 1, None, None), ("Issue", "o/b", 1, None, None), ("PR", "o/a", 1, None, None), ("Issue", "o/b", 1, None, None)]),
+            (json.dumps({"number": 42, "title": "Example", "state": "OPEN"}), []),  # url が無いと、PR か issue か、どこのものか決まらない
+            ("PR #42 を作った", []),
+            ("作りました: https://github.com/example/sample/pull/42。", [("PR", "example/sample", 42, None, None)]),
+            ("https://github.com/example/sample/pull/42を確認", [("PR", "example/sample", 42, None, None)]),
+            ("https://github.com/example/sample/pull/42abc", []),
+            (json.dumps({"pullRequestId": 42, "title": "Example", "status": "active"}), [("PR", None, 42, "Example", "active")]),
+        ]
+        for text, want in cases:
+            with self.subTest(text=text):
+                self.assertEqual(sr._artifacts_in(text), want)
+
+    def test_repo_case_does_not_split_the_same_pr(self):
+        # GitHub の owner と repo は大文字小文字を区別しない
+        r = Rollout(T1).turn("t1").user("u1", "PR を作って")
+        r.item(cmd("gh pr create --fill", 0, oid="c1", output="https://github.com/example/sample/pull/42\n"))
+        r.item(cmd("gh pr view 42 --json url,state", 0, oid="c2", output=json.dumps(
+            {"number": 42, "state": "MERGED", "url": "https://github.com/Example/Sample/pull/42"})))
+        r.agent("a1", "作りました").end("作りました")
+        self.write(T1, r.text())
+        rep = self.extract(T1)
+        self.assertEqual([(a["kind"], a["repo"], a["id"], a["status"], a["operations"]) for a in rep["artifacts"]],
+                         [("PR", "example/sample", 42, "MERGED", ["c1", "c2"])])
+
+    def test_same_number_in_other_repos_and_ado_stay_apart(self):
+        r = Rollout(T1).turn("t1").user("u1", "PR を作って")
+        r.item(cmd("gh pr create --fill", 0, oid="c1", output="https://github.com/example/a/pull/42\n"))
+        view = {"number": 42, "title": "B の PR", "state": "MERGED", "url": "https://github.com/example/b/pull/42"}
+        r.item(cmd("gh pr view 42 -R example/b --json number,title,state,url", 0, oid="c2", output=json.dumps(view, ensure_ascii=False)))
+        r.item(cmd("gh issue view 42 -R example/a --json number,title,state,url", 0, oid="c3", output=json.dumps(
+            {"number": 42, "title": "A の issue", "state": "OPEN", "url": "https://github.com/example/a/issues/42"}, ensure_ascii=False)))
+        ado = {"pullRequestId": 42, "title": "ADO の PR", "status": "active"}
+        r.item(mcp("repo_create_pull_request", oid="m1", result={"content": [{"type": "text", "text": json.dumps(ado, ensure_ascii=False)}]}))
+        r.agent("a1", "作りました").end("作りました")
+        self.write(T1, r.text())
+        rep = self.extract(T1)
+        self.assertEqual(rep["extract_version"], "2")
+        self.assertEqual([(a["kind"], a.get("repo"), a["id"], a["title"], a["status"], a["operations"]) for a in rep["artifacts"]],
+                         [("Issue", "example/a", 42, "A の issue", "OPEN", ["c3"]),
+                          ("PR", None, 42, "ADO の PR", "active", ["m1"]),
+                          ("PR", "example/a", 42, None, None, ["c1"]),
+                          ("PR", "example/b", 42, "B の PR", "MERGED", ["c2"])])
+        self.assertNotIn("repo", rep["artifacts"][1])  # ADO の成果物の形は変えない
+        view = sr.build_view(rep, {"format_version": "1", "source_digest": rep["digest"], "summary": {"text": "", "evidence": []},
+                                   "chapters": [], "requests": [], "questions": [], "decisions": [], "lessons": [], "issues": [],
+                                   "command_notes": [], "owner_messages": {}}, {})
+        self.assertEqual([a["label"] for a in view["ops"]["artifacts"]],
+                         ["example/a#42 A の issue", "#42 ADO の PR", "example/a#42 ", "example/b#42 B の PR"])
+        flow = json.dumps(view["flow"], ensure_ascii=False)
+        self.assertIn("PR example/b#42", flow)
+        self.assertIn("PR #42", flow)
+
+
+class GhPurposeTest(_Base):
+    """gh の既知のサブコマンドだけを外部操作の目的に分ける。分からない形と連結した文は「不明」で、推測しない。"""
+
+    def test_purposes(self):
+        cases = [
+            ("gh pr create --fill", (True, "作成")),
+            ("gh pr create --fill --dry-run", (True, "不明")),
+            ("gh pr view 42 --json number,url", (True, "参照")),
+            ("gh pr merge 42 --squash", (True, "更新")),
+            ("gh pr comment 42 -b ok", (True, "作成")),
+            ("gh pr checkout 42", (False, None)),
+            ("gh issue create -t 題 -b 本文", (True, "作成")),
+            ("gh issue close 3", (True, "更新")),
+            ("gh issue delete 3 --yes", (True, "削除")),
+            ("gh issue list --state open", (True, "参照")),
+            ("gh run view 1 --log-failed", (True, "参照")),
+            ("gh run rerun 1 --failed", (True, "不明")),
+            ("gh release create v1", (True, "不明")),
+            ("gh codespace list", (True, "不明")),
+            ("gh -R o/r pr view 1", (True, "不明")),
+            ("gh api repos/o/r/pulls", (True, "参照")),
+            ("gh api -X GET repos/o/r", (True, "参照")),
+            ("gh api --method=GET repos/o/r", (True, "参照")),
+            ("gh api --paginate repos/o/r/pulls --jq '.[].url' -H 'Accept: application/json'", (True, "参照")),
+            ("gh api -X POST repos/o/r/issues", (True, "不明")),
+            ("gh api -XPOST repos/o/r/issues", (True, "不明")),
+            ("gh api repos/o/r/issues -f title=x", (True, "不明")),
+            ("gh api repos/o/r/issues --raw-field title=x", (True, "不明")),
+            ("gh api repos/o/r/issues -F title=x", (True, "不明")),
+            ("gh api repos/o/r/issues --field title=x", (True, "不明")),
+            ("gh api repos/o/r/issues --input body.json", (True, "不明")),
+            ("gh api", (True, "不明")),
+            ("gh auth status", (False, None)),
+            ("gh --version", (False, None)),
+            ("gh auth status && gh pr create --fill", (True, "不明")),
+            ("cd repo && gh pr view 1", (True, "不明")),
+            ("gh pr view 1 | head", (True, "不明")),
+            ("echo hi && ls", (False, None)),
+            ('cd repo && gh pr comment 1 -b "a; b"', (True, "不明")),  # 引用符の中の ; で区切っても、後ろの gh を落とさない
+            ("gh pr create --dry-run=true", (True, "不明")),
+            # 連結した文は構文を読まない。gh という単語があれば、文字列の中でも外部操作（不明）に数える
+            ("echo 'example; gh pr create --fill'", (True, "不明")),
+            ('echo ";" gh pr create --fill', (True, "不明")),
+            ("x=$(gh pr view 1 --json url)", (True, "不明")),
+            ("echo hi # note\ngh pr view 1", (True, "不明")),
+            ('echo "$(gh pr view 1)"', (True, "不明")),
+            ("echo `gh pr view 1`", (True, "不明")),
+            ('echo hi\ngh pr view 1\necho "unterminated', (True, "不明")),
+            ("echo high && ls ./ghost", (False, None)),
+            ("gh pr comment 1 --delete-last --yes", (True, "不明")),  # 既存のコメントの編集・削除は、値の形を読み分けない
+            ("gh pr comment 42 --delete-last=true --yes", (True, "不明")),
+            ("gh issue comment 1 --edit-last -b hello", (True, "不明")),
+            ("gh pr comment 42 --body '--delete-last'", (True, "不明")),
+        ]
+        for script, want in cases:
+            with self.subTest(script=script):
+                op = sr.operation(cmd(script, 0), "2026-10-14T01:20:00.000Z", "t1")
+                self.assertEqual((op["external"], op["purpose"]), want)
+
+    def test_tool_names_the_subcommand(self):
+        op = sr.operation(cmd("gh pr create --fill", 0), "2026-10-14T01:20:00.000Z", "t1")
+        self.assertEqual((op["route"], op["tool"]), ("command", "gh pr create"))
+        for script, want in (("gh pr view 1", (True, "参照")), ("& gh pr create --fill", (True, "作成")),
+                             ('& "C:\\Program Files\\GitHub CLI\\gh.exe" issue delete 3 --yes', (True, "削除")),
+                             ("& gh auth status; gh pr create", (True, "不明"))):
+            with self.subTest(script=script):
+                op = sr.operation(cmd(script, 0, shell=("pwsh", "-Command")), "2026-10-14T01:20:00.000Z", "t1")
+                self.assertEqual((op["external"], op["purpose"]), want)
+
+
+class GitHubWeekTest(_WeekBase):
+    """GitHub の PR・Issue を週の deliverables に repo 付きで載せ、別 repo・ADO の同じ番号と取り違えない。"""
+
+    def make(self):
+        r = Rollout(T1).turn("t1").user("u1", "テストを直して PR を作って")
+        r.item(cmd("gh pr create --fill", 0, oid="c1", output="https://github.com/example/a/pull/42\n"))
+        r.item(cmd("gh issue view 42 -R example/b --json number,title,state,url", 0, oid="c2", output=json.dumps(
+            {"number": 42, "title": "B の issue", "state": "OPEN", "url": "https://github.com/example/b/issues/42"}, ensure_ascii=False)))
+        ado = {"pullRequestId": 42, "title": "ADO の PR", "status": "active"}
+        r.item(mcp("repo_create_pull_request", oid="m1", result={"content": [{"type": "text", "text": json.dumps(ado, ensure_ascii=False)}]}))
+        r.agent("a1", "直しました").end("直しました")
+        self.write(T1, r.text())
+        self.extract_and_annotate()
+        week, row, text = self.week()
+        return week, row, text
+
+    def wann(self, week, deliverables):
+        return {"format_version": "1", "source_digest": week["digest"], "title": "週", "lessons": [], "troubles": [],
+                "carry_over": [], "demo_order": ["T1"],
+                "tasks": [{"id": "T1", "work_item": None, "title": "テスト", "one_liner": "直した", "state": "できた",
+                           "points": ["a"], "sessions": [T1], "deliverables": deliverables, "refs": [T1 + ":R1"],
+                           "failures": [], "lessons": []}]}
+
+    def test_week_carries_github_deliverables(self):
+        week, row, text = self.make()
+        self.assertEqual(row["artifacts"], [
+            {"kind": "Issue", "repo": "example/b", "id": 42, "title": "B の issue", "status": "OPEN"},
+            {"kind": "PR", "id": 42, "title": "ADO の PR", "status": "active"},
+            {"kind": "PR", "repo": "example/a", "id": 42, "title": None, "status": None}])
+        self.assertIn("成果物: Issue example/b#42 B の issue（OPEN）", text)
+        self.assertIn("成果物: PR #42 ADO の PR（active）", text)
+        self.assertIn("成果物: PR example/a#42 （状態の記録なし）", text)
+        good = [{"kind": "PR", "id": "42", "repo": "example/a"}, {"kind": "Issue", "id": "42", "repo": "example/b"},
+                {"kind": "PR", "id": "42"}]
+        self.assertEqual(sr.check_week(self.wann(week, good), week), [])
+        view = sr.build_week_view(week, self.wann(week, good), os.path.join(self.tmp.name, "week"))
+        self.assertEqual(view["tasks"][0]["deliverables"], [
+            {"label": "PR example/a#42", "status": "状態の記録なし"}, {"label": "Issue example/b#42", "status": "OPEN"},
+            {"label": "PR #42", "status": "active"}])
+        wdir = os.path.join(self.tmp.name, "week")
+        with open(os.path.join(wdir, "week-annotations.json"), "w", encoding="utf-8") as f:
+            json.dump(self.wann(week, good), f, ensure_ascii=False)
+        for sub in ("week-check", "week-render"):
+            code, out, err = self.run_cli(sub, "--dir", wdir)
+            self.assertEqual(code, 0, out + err)
+
+    def test_redacted_repo_keeps_matching_in_the_view(self):
+        # 材料の repo は抽出のときに伏せ字済み。表示でもう一度かけると、写した deliverables と合わなくなる
+        repo = sr.ss.redact("test/SoxjRs0wMmb2AyRUBAbtBH_" + "g" * 76)
+        self.assertNotEqual(sr.ss.redact(repo), repo)
+        week = {"since": "2026-10-12", "until": "2026-10-16", "tz_offset_minutes": 540, "digest": "d", "sessions": [
+            {"id": T1, "state": "追記あり", "started": "2026-10-14T01:00:00Z", "title": "t", "work_items": [], "items": {"R1": "x"},
+             "artifacts": [{"kind": "PR", "repo": repo, "id": 42, "title": "x", "status": "MERGED"}], "report_html": None}]}
+        w = self.wann(week, [{"kind": "PR", "id": "42", "repo": repo}])
+        self.assertEqual(sr.check_week(w, week), [])
+        view = sr.build_week_view(week, w, os.path.join(self.tmp.name, "week"))
+        self.assertEqual(view["tasks"][0]["deliverables"][0]["status"], "MERGED")
+
+    def test_week_check_tells_github_deliverables_apart(self):
+        week, _, _ = self.make()
+        cases = [
+            ({"kind": "PR", "id": "42", "repo": "example/b"}, "T1: 成果物 PR example/b#42 が"),  # 別の repo
+            ({"kind": "Issue", "id": "42"}, "T1: 成果物 Issue #42 が"),  # GitHub のものに repo が無い
+            ({"kind": "Issue", "id": "42", "repo": "example/a"}, "T1: 成果物 Issue example/a#42 が"),  # PR と Issue の取り違え
+            ({"kind": "PR", "id": "42", "repo": None}, None),  # ADO の PR
+            ({"kind": "PR", "id": "42", "repo": "Example/A"}, None),  # repo の大文字小文字は問わない
+        ]
+        for dv, want in cases:
+            with self.subTest(dv=dv):
+                errors = sr.check_week(self.wann(week, [dv]), week)
+                if want is None:
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertTrue(any(e.startswith(want) and "repo" in e for e in errors), errors)
 
 
 if __name__ == "__main__":

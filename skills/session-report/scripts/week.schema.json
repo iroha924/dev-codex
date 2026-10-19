@@ -26,7 +26,8 @@
           "deliverables": {
             "type": "array",
             "items": {"type": "object", "additionalProperties": false, "required": ["kind", "id"],
-                      "properties": {"kind": {"enum": ["PR", "Work Item"]}, "id": {"type": "string"}}}
+                      "properties": {"kind": {"enum": ["PR", "Issue", "Work Item"]}, "id": {"type": "string"},
+                                     "repo": {"type": ["string", "null"], "description": "GitHub の成果物の owner/name。ADO のものは書かない"}}}
           },
           "refs": {"type": "array", "items": {"type": "string"}, "description": "根拠にした材料の項目（<会話の ID>:<項目の ID>）。決定（D）は詳細に出る"},
           "failures": {"type": "array", "items": {"type": "string"}, "description": "失敗と、その解消（解消していなければそう書く）"},
