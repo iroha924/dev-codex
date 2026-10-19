@@ -65,13 +65,14 @@ GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ
 
 ## P3: 取り込み元との差分の記録
 
-- [ ] T05: README の「dev-com から取り込んだもの」に、session-search と session-report で個人用に変えたところを足す
+- [x] T05: README の「dev-com から取り込んだもの」に、session-search と session-report で個人用に変えたところを足す
   - 種別: 変更
   - 計画: S5
   - 依存: T01（変えた中身が要る）, T04（変えた中身が要る）
   - 変更: `README.md`
   - 完了条件: `python3 tests/test_install.py` → OK
   - コミット: `docs: README の取り込みの表に、session-search と session-report で変えたところを足す`
+  - 結果: `python3 tests/test_install.py` → OK（commit の前の hook でも流れた）
 
 ## 記録
 
