@@ -1549,5 +1549,56 @@ class WeekRecordStateTest(_Base):
         self.assertEqual(snapshot(), before)
 
 
+class GitHubArtifactsTest(_Base):
+    """GitHub の PR・issue を、URL（出力の中と gh の JSON の url）から repo 付きで拾う。番号だけからは拾わない。"""
+
+    def test_urls_and_gh_json(self):
+        pr = {"number": 42, "title": "Example", "state": "OPEN", "url": "https://github.com/example/sample/pull/42"}
+        cases = [
+            ("Creating pull request\nhttps://github.com/example/sample/pull/42\n", [("PR", "example/sample", 42, None, None)]),
+            ("https://github.com/example/sample/issues/7", [("Issue", "example/sample", 7, None, None)]),
+            ("見て: https://github.com/example/sample/pull/42/files#diff-1", [("PR", "example/sample", 42, None, None)]),
+            (json.dumps(pr), [("PR", "example/sample", 42, "Example", "OPEN"), ("PR", "example/sample", 42, None, None)]),
+            (json.dumps([{"number": 1, "url": "https://github.com/o/a/pull/1"}, {"number": 1, "url": "https://github.com/o/b/issues/1"}]),
+             [("PR", "o/a", 1, None, None), ("Issue", "o/b", 1, None, None), ("PR", "o/a", 1, None, None), ("Issue", "o/b", 1, None, None)]),
+            (json.dumps({"number": 42, "title": "Example", "state": "OPEN"}), []),  # url が無いと、PR か issue か、どこのものか決まらない
+            ("PR #42 を作った", []),
+            ("作りました: https://github.com/example/sample/pull/42。", [("PR", "example/sample", 42, None, None)]),
+            ("https://github.com/example/sample/pull/42abc", []),
+            (json.dumps({"pullRequestId": 42, "title": "Example", "status": "active"}), [("PR", None, 42, "Example", "active")]),
+        ]
+        for text, want in cases:
+            with self.subTest(text=text):
+                self.assertEqual(sr._artifacts_in(text), want)
+
+    def test_same_number_in_other_repos_and_ado_stay_apart(self):
+        r = Rollout(T1).turn("t1").user("u1", "PR を作って")
+        r.item(cmd("gh pr create --fill", 0, oid="c1", output="https://github.com/example/a/pull/42\n"))
+        view = {"number": 42, "title": "B の PR", "state": "MERGED", "url": "https://github.com/example/b/pull/42"}
+        r.item(cmd("gh pr view 42 -R example/b --json number,title,state,url", 0, oid="c2", output=json.dumps(view, ensure_ascii=False)))
+        r.item(cmd("gh issue view 42 -R example/a --json number,title,state,url", 0, oid="c3", output=json.dumps(
+            {"number": 42, "title": "A の issue", "state": "OPEN", "url": "https://github.com/example/a/issues/42"}, ensure_ascii=False)))
+        ado = {"pullRequestId": 42, "title": "ADO の PR", "status": "active"}
+        r.item(mcp("repo_create_pull_request", oid="m1", result={"content": [{"type": "text", "text": json.dumps(ado, ensure_ascii=False)}]}))
+        r.agent("a1", "作りました").end("作りました")
+        self.write(T1, r.text())
+        rep = self.extract(T1)
+        self.assertEqual(rep["extract_version"], "2")
+        self.assertEqual([(a["kind"], a.get("repo"), a["id"], a["title"], a["status"], a["operations"]) for a in rep["artifacts"]],
+                         [("Issue", "example/a", 42, "A の issue", "OPEN", ["c3"]),
+                          ("PR", None, 42, "ADO の PR", "active", ["m1"]),
+                          ("PR", "example/a", 42, None, None, ["c1"]),
+                          ("PR", "example/b", 42, "B の PR", "MERGED", ["c2"])])
+        self.assertNotIn("repo", rep["artifacts"][1])  # ADO の成果物の形は変えない
+        view = sr.build_view(rep, {"format_version": "1", "source_digest": rep["digest"], "summary": {"text": "", "evidence": []},
+                                   "chapters": [], "requests": [], "questions": [], "decisions": [], "lessons": [], "issues": [],
+                                   "command_notes": [], "owner_messages": {}}, {})
+        self.assertEqual([a["label"] for a in view["ops"]["artifacts"]],
+                         ["example/a#42 A の issue", "#42 ADO の PR", "example/a#42 ", "example/b#42 B の PR"])
+        flow = json.dumps(view["flow"], ensure_ascii=False)
+        self.assertIn("PR example/b#42", flow)
+        self.assertIn("PR #42", flow)
+
+
 if __name__ == "__main__":
     unittest.main()

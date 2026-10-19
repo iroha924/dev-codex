@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SEARCH_SCRIPT = os.path.normpath(os.path.join(HERE, "..", "..", "session-search", "scripts", "session_search.py"))
 PROBE_VERSION = "1"
 SCHEMA_VERSION = "1"
-EXTRACT_VERSION = "1"
+EXTRACT_VERSION = "2"
 
 
 def load_search():
@@ -1050,10 +1050,14 @@ def operation(it, ts, turn_id):
 
 _PR_URL = re.compile(r"/_git/[^/\s\"']+/pullrequest/(\d+)", re.I)
 _WI_URL = re.compile(r"/_workitems/edit/(\d+)", re.I)
+# GitHub の PR と issue。どのリポジトリの、どちらの番号かは URL でしか決まらない
+_GH_URL = re.compile(r"https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9._-]+)/(pull|issues)/(\d+)\b")
+_GH_KIND = {"pull": "PR", "issues": "Issue"}
 
 
 def _artifacts_in(text):
-    """MCP の結果とコマンドの出力にはっきり出た PR と Work Item（JSON の形か、ADO の URL）。"""
+    """MCP の結果とコマンドの出力にはっきり出た PR・Issue・Work Item の (種類, repo, 番号, タイトル, 状態)。
+    ADO の JSON と URL、GitHub の URL と、url を持つ gh の JSON から。repo は GitHub のものだけ（ADO は None）。"""
     found = []
     try:
         data = json.loads(text) if text and text.lstrip()[:1] in "{[" else None
@@ -1063,13 +1067,18 @@ def _artifacts_in(text):
         if not isinstance(obj, dict):
             continue
         if isinstance(obj.get("pullRequestId"), int):
-            found.append(("PR", obj["pullRequestId"], ss._str(obj.get("title")), ss._str(obj.get("status"))))
+            found.append(("PR", None, obj["pullRequestId"], ss._str(obj.get("title")), ss._str(obj.get("status"))))
         fields = obj.get("fields") if isinstance(obj.get("fields"), dict) else None
         if fields and isinstance(obj.get("id"), int) and "System.WorkItemType" in fields:
-            found.append(("Work Item", obj["id"], ss._str(fields.get("System.Title")), ss._str(fields.get("System.State"))))
+            found.append(("Work Item", None, obj["id"], ss._str(fields.get("System.Title")), ss._str(fields.get("System.State"))))
+        m = _GH_URL.fullmatch(obj["url"]) if isinstance(obj.get("url"), str) else None
+        if m:
+            found.append((_GH_KIND[m.group(2)], m.group(1), int(m.group(3)), ss._str(obj.get("title")), ss._str(obj.get("state"))))
     for rx, kind in ((_PR_URL, "PR"), (_WI_URL, "Work Item")):
         for m in rx.finditer(text or ""):
-            found.append((kind, int(m.group(1)), None, None))
+            found.append((kind, None, int(m.group(1)), None, None))
+    for m in _GH_URL.finditer(text or ""):
+        found.append((_GH_KIND[m.group(2)], m.group(1), int(m.group(3)), None, None))
     return found
 
 
@@ -1122,9 +1131,9 @@ def collect_operations(data):
     artifacts = {}
     # 成果物の「最後に見えた状態」は、操作が終わった順に数える（並行の操作は、始まった順と終わった順が違う）
     for op in sorted(operations, key=lambda o: done_at.get(o["id"], o["seq"])):
-        for kind, num, title, status in _artifacts_in(raw_outputs.get(op["id"])):
-            a = artifacts.setdefault((kind, num), {"kind": kind, "id": num, "title": None, "status": None, "seen_at": None,
-                                                   "operations": []})
+        for kind, repo, num, title, status in _artifacts_in(raw_outputs.get(op["id"])):
+            a = artifacts.setdefault((kind, repo or "", num), dict({"kind": kind, "id": num, "title": None, "status": None,
+                                                                    "seen_at": None, "operations": []}, **({"repo": repo} if repo else {})))
             a["title"] = _red(title) or a["title"]
             a["status"] = _red(status) or a["status"]
             a["seen_at"] = op["ts"]
@@ -1631,6 +1640,11 @@ def _clip(text, n=40):
     return text if len(text) <= n else text[:n - 1] + "…"
 
 
+def artifact_ref(a):
+    """成果物の番号の書き方。GitHub のものは owner/name#42、ADO のものは #42。"""
+    return "%s#%s" % (a.get("repo") or "", a["id"])
+
+
 def _flow(report, ann, view_requests, offset, resolved):
     t0 = _local_dt(report["session"].get("started"), offset)
     t1 = _local_dt(report["session"].get("ended"), offset)
@@ -1693,7 +1707,7 @@ def _flow(report, ann, view_requests, offset, resolved):
     marks = [
         ["依頼", lane([(_local_dt(msg_ts.get(r["at"]), offset), r["text"], "ink", None) for r in ann["requests"]])],
         ["決定", lane([(_local_dt(msg_ts.get(d["at"]), offset), "%s %s" % (d["id"], d["text"]), "accent", None) for d in ann["decisions"]])],
-        ["成果物", lane([(_local_dt(a.get("seen_at"), offset), "%s #%s" % (a["kind"], a["id"]), "ok", None) for a in report["artifacts"]])],
+        ["成果物", lane([(_local_dt(a.get("seen_at"), offset), "%s %s" % (a["kind"], artifact_ref(a)), "ok", None) for a in report["artifacts"]])],
         ["失敗", lane([(_local_dt(o["ts"], offset), _clip(o.get("target") or o["route"]), "bad",
                        _local_dt(op_ts.get(resolved.get(o["id"])), offset)) for o in report["operations"] if o["status"] in ("failed", "declined")])],
     ]
@@ -1856,7 +1870,7 @@ def build_view(report, ann, overrides, stale=False):
     totals = collections.Counter(c["status"] for c in commands)
     external = [{"time": hm(o["ts"]), "route": o.get("tool") or ROUTE_LABEL.get(o["route"], o["route"]), "purpose": o.get("purpose") or "不明",
                  "text": o.get("target") or ""} for o in report["operations"] if o.get("external")]
-    artifacts = [{"kind": a["kind"], "label": "#%s %s" % (a["id"], a["title"] or ""),
+    artifacts = [{"kind": a["kind"], "label": "%s %s" % (artifact_ref(a), a["title"] or ""),
                   "status": "%s（%s 時点）" % (a["status"], hm(a["seen_at"])) if a.get("status") else "%s 時点" % hm(a["seen_at"])}
                  for a in report["artifacts"]]
     notices = []

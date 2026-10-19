@@ -36,13 +36,14 @@ base: main
 
 GitHub の成果物と gh の外部操作を会話ごとのレポートに載せ、週の deliverables まで通す。
 
-- [ ] T02: 成果物に GitHub の PR・Issue を repo 付きで足す
+- [x] T02: 成果物に GitHub の PR・Issue を repo 付きで足す
   - 種別: 追加
   - 計画: S2
   - 依存: なし
   - 変更: `skills/session-report/scripts/session_report.py`, `tests/test_session_report.py`
   - 完了条件: `python3.14 tests/test_session_report.py GitHubArtifactsTest` → OK。続けて `python3.14 tests/test_session_report.py` → OK
   - コミット: `feat(session-report): GitHub の PR・issue の URL と gh の JSON から成果物を repo 付きで拾う (#4)`
+  - 結果: 実装前に `python3.14 tests/test_session_report.py GitHubArtifactsTest` が失敗（GitHub の URL・JSON から何も拾わず、extract_version が 1）。実装後は `python3.14 tests/test_session_report.py GitHubArtifactsTest` → OK、`python3.14 tests/test_session_report.py` → 82 件 OK
 
 - [ ] T03: gh の既知のサブコマンドを外部操作として分類する
   - 種別: 追加
