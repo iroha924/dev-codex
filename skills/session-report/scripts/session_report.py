@@ -679,6 +679,19 @@ _ADO_WRITE = [
     (re.compile(r"_apis/pipelines/\d+/runs/?(\?|$)", re.I), "POST", "作成"),
     (re.compile(r"_apis/build/builds/?(\?|$)", re.I), "POST", "作成"),
 ]
+# gh の (group, sub) ごとの目的（gh 2.102.0 の help で確かめたもの）。ここに無い形は「不明」にし、名前から推測しない
+_GH_PURPOSE = {
+    "pr": {"create": "作成", "comment": "作成", "review": "作成", "edit": "更新", "ready": "更新", "merge": "更新",
+           "close": "更新", "reopen": "更新", "view": "参照", "list": "参照", "status": "参照", "diff": "参照", "checks": "参照"},
+    "issue": {"create": "作成", "comment": "作成", "edit": "更新", "close": "更新", "reopen": "更新", "transfer": "更新",
+              "pin": "更新", "unpin": "更新", "lock": "更新", "unlock": "更新", "delete": "削除", "view": "参照", "list": "参照",
+              "status": "参照"},
+}
+_GH_READ_GROUPS = {"run", "workflow", "repo", "release", "label", "search"}  # view・list・watch・download だけを参照にする
+_GH_LOCAL = {"auth", "config", "alias", "extension", "help", "completion", "--version", "--help", "-h"}  # GitHub に触れない
+# gh api で参照と認める引数。-f/-F/--raw-field/--field/--input は既定の方法を POST にするので入れない
+_GH_API_SWITCHES = {"--paginate", "--slurp", "-i", "--include", "--silent"}
+_GH_API_VALUES = {"-H", "--header", "-q", "--jq", "-t", "--template", "--cache", "--hostname"}
 # MCP の (server, tool) ごとの目的。確かめた組み合わせだけを書き、名前の動詞からは推測しない。
 # 会社の PC の ADO MCP の tool の名前は、probe の item.McpToolCall.tool の結果で確かめてから足す（2026-10-18 時点で未確認）
 MCP_PURPOSE = {}
@@ -866,6 +879,61 @@ def _ado_purpose(words):
     return info
 
 
+def _gh_api_purpose(args):
+    """gh api の引数が、endpoint 1 つと参照の引数だけなら参照。ほかの引数が 1 つでもあれば不明。"""
+    endpoints, i = 0, 0
+    while i < len(args):
+        name, eq, value = args[i].partition("=") if args[i].startswith("--") else (args[i], "", "")
+        if name in ("-X", "--method"):
+            value = value if eq else (args[i + 1] if i + 1 < len(args) else "")
+            if value.upper() != "GET":
+                return "不明"
+            i += 1 if eq else 2
+        elif name in _GH_API_VALUES:
+            i += 1 if eq else 2
+        elif name in _GH_API_SWITCHES and not eq:
+            i += 1
+        elif args[i].startswith("-"):
+            return "不明"
+        else:
+            endpoints += 1
+            i += 1
+    return "参照" if endpoints == 1 else "不明"
+
+
+def _gh_purpose(words):
+    """gh の呼び出し（gh <group> <sub> ...）の目的。gh でなければ None。GitHub に触れない形（auth・config・pr checkout）も None。"""
+    if not words or _base(words[0]) != "gh":
+        return None
+    rest = words[1:]
+    if not rest or rest[0] in _GH_LOCAL:
+        return None
+    group, sub = rest[0], rest[1] if len(rest) > 1 else ""
+    if group == "api":
+        return {"route": "command", "tool": "gh api", "method": None, "purpose": _gh_api_purpose(rest[1:])}
+    if group == "pr" and sub == "checkout":
+        return None
+    info = {"route": "command", "tool": "gh " + " ".join(rest[:2]), "method": None, "purpose": "不明"}
+    if group.startswith("-") or not sub or sub.startswith("-"):
+        return info
+    if group in _GH_PURPOSE:
+        info["purpose"] = _GH_PURPOSE[group].get(sub, "不明")
+    elif group in _GH_READ_GROUPS and sub in ("view", "list", "watch", "download"):
+        info["purpose"] = "参照"
+    if group == "pr" and sub == "create" and "--dry-run" in rest:
+        info["purpose"] = "不明"  # 作らずに中身を出す。git の push はありうる
+    return info
+
+
+def _gh_part(script, shell):
+    """連結した文のどこかの部分が gh で始まるか。"""
+    for part in _COMPOUND[shell].split(script):
+        words = _split(part.strip(), shell)
+        if words and _base(words[0]) == "gh":
+            return True
+    return False
+
+
 def _mcp_purpose(it):
     if it.get("read_only_hint") is True:
         return "参照"  # MCP のサーバーが「読むだけ」と宣言した tool
@@ -1016,9 +1084,12 @@ def operation(it, ts, turn_id):
         elif st == "inProgress" or st == "in_progress":
             op["status"] = "incomplete"
         words = _split(script, shell) or []
-        ext = _ado_purpose(words) or _az_purpose(words)
-        if ext and _compound(script, shell):
-            ext["purpose"] = "不明"  # 連結したコマンドは、どの操作の目的かを 1 つに決めない
+        ext = _ado_purpose(words) or _az_purpose(words) or _gh_purpose(words)
+        if _compound(script, shell):
+            if not ext and _gh_part(script, shell):
+                ext = {"tool": "gh", "method": None}  # 先頭が gh auth などでも、後ろの gh は GitHub に触れうる
+            if ext:
+                ext["purpose"] = "不明"  # 連結したコマンドは、どの操作の目的かを 1 つに決めない
         if ext:
             op.update(route="command", tool=_red(ext["tool"]), method=ext["method"], purpose=ext["purpose"], external=True)
         op["output"], op["output_cut"], op["output_chars"] = _cut(it.get("aggregated_output"))

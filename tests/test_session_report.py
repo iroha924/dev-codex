@@ -1600,5 +1600,56 @@ class GitHubArtifactsTest(_Base):
         self.assertIn("PR #42", flow)
 
 
+class GhPurposeTest(_Base):
+    """gh の既知のサブコマンドだけを外部操作の目的に分ける。分からない形と連結した文は「不明」で、推測しない。"""
+
+    def test_purposes(self):
+        cases = [
+            ("gh pr create --fill", (True, "作成")),
+            ("gh pr create --fill --dry-run", (True, "不明")),
+            ("gh pr view 42 --json number,url", (True, "参照")),
+            ("gh pr merge 42 --squash", (True, "更新")),
+            ("gh pr comment 42 -b ok", (True, "作成")),
+            ("gh pr checkout 42", (False, None)),
+            ("gh issue create -t 題 -b 本文", (True, "作成")),
+            ("gh issue close 3", (True, "更新")),
+            ("gh issue delete 3 --yes", (True, "削除")),
+            ("gh issue list --state open", (True, "参照")),
+            ("gh run view 1 --log-failed", (True, "参照")),
+            ("gh run rerun 1 --failed", (True, "不明")),
+            ("gh release create v1", (True, "不明")),
+            ("gh codespace list", (True, "不明")),
+            ("gh -R o/r pr view 1", (True, "不明")),
+            ("gh api repos/o/r/pulls", (True, "参照")),
+            ("gh api -X GET repos/o/r", (True, "参照")),
+            ("gh api --method=GET repos/o/r", (True, "参照")),
+            ("gh api --paginate repos/o/r/pulls --jq '.[].url' -H 'Accept: application/json'", (True, "参照")),
+            ("gh api -X POST repos/o/r/issues", (True, "不明")),
+            ("gh api -XPOST repos/o/r/issues", (True, "不明")),
+            ("gh api repos/o/r/issues -f title=x", (True, "不明")),
+            ("gh api repos/o/r/issues --raw-field title=x", (True, "不明")),
+            ("gh api repos/o/r/issues -F title=x", (True, "不明")),
+            ("gh api repos/o/r/issues --field title=x", (True, "不明")),
+            ("gh api repos/o/r/issues --input body.json", (True, "不明")),
+            ("gh api", (True, "不明")),
+            ("gh auth status", (False, None)),
+            ("gh --version", (False, None)),
+            ("gh auth status && gh pr create --fill", (True, "不明")),
+            ("cd repo && gh pr view 1", (True, "不明")),
+            ("gh pr view 1 | head", (True, "不明")),
+            ("echo hi && ls", (False, None)),
+        ]
+        for script, want in cases:
+            with self.subTest(script=script):
+                op = sr.operation(cmd(script, 0), "2026-10-14T01:20:00.000Z", "t1")
+                self.assertEqual((op["external"], op["purpose"]), want)
+
+    def test_tool_names_the_subcommand(self):
+        op = sr.operation(cmd("gh pr create --fill", 0), "2026-10-14T01:20:00.000Z", "t1")
+        self.assertEqual((op["route"], op["tool"]), ("command", "gh pr create"))
+        op = sr.operation(cmd("gh pr view 1", 0, shell=("pwsh", "-Command")), "2026-10-14T01:20:00.000Z", "t1")
+        self.assertEqual((op["external"], op["purpose"]), (True, "参照"))
+
+
 if __name__ == "__main__":
     unittest.main()
