@@ -1,145 +1,119 @@
 # dev-codex
 
-個人の Codex のグローバル設定（規範・skill・custom agent）の編集元。`~/.codex` と `~/.agents/skills` から参照させる。
+Codex の個人設定をまとめたリポジトリ。ここを編集し、`install.py` で `~/.codex` と `~/.agents/skills` へ配って、どの PC でも同じ設定を使う。
 
-Claude Code の設定は dev-claude にある。2 つは互いを参照せず、それぞれ単独で入れられる。共通の skill も、それぞれのリポジトリに別のファイルとして持つ（Codex を使わない PC もあるため）。
+- なぜこの形なのか、何を採らないと決めたかは [docs/decisions.md](docs/decisions.md)
+- Claude Code の設定は別のリポジトリ（`iroha924/dev-claude`）にある
 
 ## セットアップ
+
+1. Codex を一度起動し、`~/.codex` を作る
+2. clone して `install.py` を流す。何度流しても安全
 
 ```bash
 git clone https://github.com/iroha924/dev-codex.git ~/Projects/dev-codex
 ~/Projects/dev-codex/install.py
 ```
 
-Codex を先に一度起動して `~/.codex` を作っておく（無いと止まる）。`install.py` は何度流してもよい。
+3. 下の「PC ごとに手で入れる設定」を入れ、Codex を再起動する
 
-| リポジトリ側 | 配る先 | 配り方 |
-| --- | --- | --- |
-| `AGENTS.md` | `~/.codex/AGENTS.md` | symlink |
-| `skills/<名前>/` | `~/.agents/skills/<名前>` | symlink（skill ごと） |
-| `agents/<名前>.toml` | `~/.codex/agents/<名前>.toml` | 実ファイルでコピー |
-| `.codex/config.toml` | 配らない | このリポジトリで Codex を開いたとき、`~/.codex/AGENTS.md` と直下の `AGENTS.md` が二重に載るのを `project_doc_max_bytes = 0` で止める |
-
-- Codex がユーザーの skill を探すのは `~/.agents/skills` で、[symlink を追うと公式に書かれている](https://learn.chatgpt.com/docs/build-skills)。skill ごとに張るのは、Skills CLI（`npx skills`）で入れた外部の skill が同じ場所にあるため
-- agent 定義は、Codex が symlink を拒否する（2026-09-22 に確認。起動時のエラーは `agent type is currently not available`）のでコピーする。コピーは生成物で、`~/.codex/.dev-codex-agents-manifest.json` の hash でデプロイ先の編集を見つけると止まる（捨ててよいなら `--force`）
-- `~/.codex/config.toml` は配らない。Codex 自身が書き換えるので、symlink にすると git が常に汚れる
-- 配る先に元からあった、このリポジトリのものでないもの（外を指す symlink、記録の無い同名のファイル）は、消さずに `~/.dev-codex-backup/<日時>/` へ移す。要らなくなったら手で消す
-
-`install.py` は `core.hooksPath` をこの clone の `githooks/` の絶対パスへ向ける。`git pull`・commit・ブランチの切り替えの後に `install.py --deploy-only` が流れて配り直し、`pre-commit` が `tests/test_install.py` を流す（落ちると commit できない）。linked worktree の中では配らない。clone を別の場所へ移したら、`git config --unset core.hooksPath` で古い設定を外してから `install.py` を流し直す。会社や他のツールが `core.hooksPath` を置いている PC では変えずに hook を入れないので、`git pull` の後に `install.py --deploy-only` を手で流す。
+配るものと同じ名前の設定が元からあれば、消さずに `~/.dev-codex-backup/<日時>/` へ移す。ほかの設定はそのまま残る。
 
 ### PC ごとに手で入れる設定
 
-各 PC の `~/.codex/config.toml` に、最初の `[...]` の表より前に書く（末尾に足すと直前の表のキーとして読まれる）。
+`~/.codex/config.toml` は Codex 自身が書き換えるので配らない。各 PC で、最初の `[...]` の表より前に書く（末尾に足すと、直前の表のキーとして読まれる）。
 
 ```toml
 web_search = "live"
 ```
 
-- `web_search` の既定の `cached` は OpenAI の索引だけを引き、現行のドキュメントを取りに行かない
-- **承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限しない（実測でリポジトリの外も読めた）。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる
-- モデルと effort は、ここにも skill と agent にも書かない（2026-10-18、持ち主の判断）。そのときの既定の良いモデルを使う
+既定のままだと、現行のドキュメントを取りに行かない。live には情報が外へ出るリスクがあり、承知のうえで使っている（[docs/decisions.md](docs/decisions.md) の「Web 検索を live にする」）。
 
-## 更新の流れ
+## 設定を変える
 
-編集はこのリポジトリ側で行う。`~/.codex` と `~/.agents` 側は symlink か生成物である。
+**編集するのはこのリポジトリの中のファイル。**main へは PR で入れる。
 
-```bash
-cd ~/Projects/dev-codex
-$EDITOR AGENTS.md
-git add -A && git commit -m "docs: 規範を更新" && git push
-```
+| 変えたもの | 反映されるとき |
+|---|---|
+| `AGENTS.md`、既存のスキル | 保存して、Codex を開き直したとき（symlink で直接見ている） |
+| `agents/` | commit・merge・rebase・ブランチの切り替えをして、Codex を開き直したとき（コピーを配り直す） |
+| 新しく足した・消したスキル | 同上（リンクを張り直す） |
 
-hook を入れた PC では `git pull` で反映される。skill を消した後は、ほかの PC でも `install.py` を流す（このリポジトリを指す壊れたリンクだけを片付ける）。
+他の PC では `git pull` で反映される。`~/.codex/agents/` 側で直すと、次に配るときに止まって反映されない。
 
-`.github/workflows/test.yml` は、`main` への push と PR で、Python 3.14 で `tests/` の 4 本（`test_install.py`・`test_scripts.py`・`test_session_search.py`・`test_session_report.py`）を流す。権限は `contents: read` だけで、使う Action は `actions/checkout` と `actions/setup-python` の 2 つを commit SHA で固定している。
+## スキル
 
-Codex のバージョンは文書に書かない（常に最新に追従するので、書いた番号はすぐ古くなる）。いつ確かめたかは日付で書く。`tests/test_install.py` の `VersionPinTest` が番号を落とす。
+会話の内容に合わせて Codex が自分で選ぶ。`$スキル名` と打って呼ぶこともできる。
 
-## 構成
+| スキル | できること | 動くきっかけ |
+|---|---|---|
+| `writing-quality` | 人に読まれる文章を書く・直す・レビューする | PR や issue を作る直前、「返信の文面を考えて」「この文章を書き直して」 |
+| `code-comments` | コードのコメントを、後から読む人に必要なことだけに絞る | コメントを書く・直すとき |
+| `review-triage` | 受け取ったレビュー指摘を、直すものと見送るものに分ける | 「レビューが来た」「この指摘どうする」 |
+| `root-cause` | `git bisect` で、壊れた原因のコミットを探す | bisect を始める前、「いつから壊れた？」 |
+| `grill` | 要件や設計を `design-challenger` と議論して詰める。実装はしない | 戻しにくい変更の計画を立てるとき（Codex が 1 行断ってから始める）。ほかは `$grill` と呼んだときだけ |
+| `prompt-lint` | プロンプトのファイルの文字コードや JSON の構文を点検する | `.md`・`.txt`・`.json`・`.jsonl` のプロンプトを直した後 |
+| `session-search` | 過去の Codex の会話を探して答える | 「前に何て言ってた？」「前回どうしたっけ」 |
+| `session-report` | 1 つの会話や 1 週間分の会話を、振り返り用の HTML にする | 「このセッションのレポートを作って」「今週の振り返りのレポート」 |
+| `agent-config` | 設定を変える前に、過去の判断と編集する場所を確かめる | 「スキルを作りたい」「hook を入れたい」、設定が効かないとき |
 
-```
-AGENTS.md          規範（~/.codex/AGENTS.md の元）
-agents/            custom agent（researcher、prose-reviewer、design-challenger）
-skills/            skill
-evals/             session-search と session-report の評価（モデルを呼ぶものは手で流す）
-install.py         配る
-githooks/          install.py が生成する git hook
-tests/             install.py・規範・スクリプトの検査
-```
+戻しにくい変更とは、schema・マイグレーション・データの書き込み・権限・公開契約・リリース・セキュリティに触れるもの。
 
-| skill | いつ使うか |
-| --- | --- |
-| `agent-config` | Codex の設定を評価・変更するとき。この README を先に読む |
-| `code-comments` | コードのコメントを書く・直すとき |
-| `review-triage` | 受け取ったレビューの指摘の採否を決めるとき |
-| `root-cause` | git bisect で原因のコミットを探すとき |
-| `writing-quality` | 人に読まれる文章を書く・直す・レビューするとき |
-| `grill` | 要件や設計を `design-challenger` と議論して詰めるとき。戻しにくい領域に触れる変更は、実装の前に Codex が自分で始める（始める前に 1 行伝える）。それ以外は `$grill` と名前で呼ぶ |
-| `prompt-lint` | プロンプトのファイル（md / txt / json / jsonl）を直した後の機械の検査 |
-| `session-search` | 過去の Codex の会話の中身を聞かれたとき |
-| `session-report` | 1 つの会話（と 1 週間分）のレポートを HTML にするとき |
+## agent
 
-テストは `python3 tests/test_install.py` と `python3 tests/test_scripts.py` を commit の前に hook が流し、`tests/test_session_search.py` と `tests/test_session_report.py` は時間がかかるので CI でだけ流す（手元では `python3.14` で流す）。
+Codex が別の文脈で作業させる相手。ふだんは Codex が自分で進め、次の場面だけ振る。
 
-### 会話の検索の索引
+| agent | できること | 動くきっかけ |
+|---|---|---|
+| `researcher` | 公式ドキュメントなど、リポジトリの外を調べる | 大量に読む調べものがあるとき |
+| `prose-reviewer` | 書いた本人ではない目で文章をレビューする | `writing-quality` で、長い文章や重要な文章を書いたとき |
+| `design-challenger` | 要件や設計の案に反論する | `grill` の議論の相手 |
 
-session-search と session-report は `~/.local/share/dev-codex/` に索引とレポートを置く（`DEV_CODEX_DATA` で変えられる）。Codex の記録は 9 日より古いものが `.jsonl.zst` に圧縮されるので、`python3.14` で流す（`compression.zstd` を使う）。3.14 でない Python で流すと、圧縮された記録は「読めなかった」と数えるだけで、3.14 で流し直すと読み直す。
+## 規範
 
-索引は作業フォルダの外にあるので、Codex のサンドボックスからは書けないことがある。そのときは前の索引で検索し、「索引を更新できなかった」と出る。書けるようにするには、`~/.codex/config.toml` に足す。
+`AGENTS.md` に、人が決めること、止まる条件、外へ送る前の承認、報告の書き方などがある。**毎回、全部読み込まれる。**Codex には、開いたファイルに合わせて読み込む仕組みが無いため。
+
+## 自動で動くもの
+
+| もの | 動くとき | すること |
+|---|---|---|
+| git hook `pre-commit` | このリポジトリで commit する前 | `tests/test_install.py` と `tests/test_scripts.py` を流す。**落ちると commit できない** |
+| git hook `post-commit` `post-merge` `post-rewrite` `post-checkout` | commit・merge・rebase・ブランチの切り替えの後 | `~/.codex` と `~/.agents/skills` へ配り直す |
+| CI（`.github/workflows/test.yml`） | PR と main への push | `pre-commit` と同じ 2 本に、会話の検索とレポートのテストを足して流す。通らないと merge できない |
+
+**Codex のフックは置いていない。**理由と、置いてよい条件は [docs/decisions.md](docs/decisions.md) の「フックを置く条件」。
+
+## 会話の検索の索引
+
+`session-search` と `session-report` には Python 3.14 が要る（9 日より古い会話の記録が圧縮されていて、それより前の Python では読めない）。索引とレポートは `~/.local/share/dev-codex/` に置く。場所は環境変数 `DEV_CODEX_DATA` で変えられる。
+
+「索引を更新できなかった」と出たら、前の索引で検索していて、新しい会話は入っていない。多くは、Codex のサンドボックスがそこへの書き込みを止めているためで、`~/.codex/config.toml` に足すと書けるようになる。
 
 ```toml
 [sandbox_workspace_write]
 writable_roots = ["/Users/<ユーザー名>/.local/share/dev-codex"]
 ```
 
-## 規範の書き方
+## フォルダ構成
 
-- `AGENTS.md` には「最初の 1 手を打つ前に無いと取り返しがつかないもの」だけを置く。Codex にはファイルで条件ロードする機構が無いので、作業の種類で決まるもの以外（CI とエージェント基盤の規範を含む）はここに置く
-- 失うと取り返しがつかない規範には `<!-- invariant: 名前 -->` を付け、`tests/test_install.py` がちょうど 1 回あることを見る。**名前の一致は文意の一致を保証しない**
-- 常時ロードの量（非空行と byte 数）に天井を置く。上げるときは、上の基準に当たる理由を添える
-- 開発者がふだん使わない硬い言葉は `tests/test_install.py` の `UNCOMMON_TERMS` が落とす
+| 場所 | 中身 | 配るか |
+|---|---|---|
+| `AGENTS.md` | 規範 | `~/.codex/AGENTS.md` へ symlink |
+| `skills/` | スキル | `~/.agents/skills/` へ 1 つずつ symlink |
+| `agents/` | agent の定義 | `~/.codex/agents/` へコピー |
+| `.codex/` | ここで Codex を開いたとき、規範が 2 回載るのを止める設定 | 配らない |
+| `install.py`、`githooks/` | 配る仕組み。`githooks/` は `install.py` が書き出す | 配らない |
+| `tests/` | commit と CI で流すテスト | 配らない |
+| `evals/` | 会話の検索とレポートの評価。モデルを呼ぶものは手で流す | 配らない |
+| `docs/` | 判断の記録 | 配らない |
 
-## 委任の役
+## 困ったとき
 
-| 役 | 残す理由 |
-| --- | --- |
-| `prose-reviewer` | 文脈の分離。自分の下書きを自分で新鮮な目では読めない。`writing-quality` の Step 5 段 2 が使う |
-| `researcher` | 外部の一次情報を大量に読み、結論だけを返す |
-| `design-challenger` | `grill` の議論の相手。叩き台を作った側の考えを知らない文脈で反論する |
-
-2026-09-21 に、記録から起動回数を数えて役を絞った（382 session 中、ほかの役の起動は 0 回）。**構造を足すと、その構造を使った記録が残り、それが必要だった証拠に見える。**
-
-**役の TOML では、書き込みも Web 検索も制限できない。**子は親の sandbox・承認・設定を継ぎ、ロールで効くのは `developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（[role.rs](https://github.com/openai/codex/blob/d27764b82f7118f674371e6d6e76271d9d606edb/codex-rs/core/src/agent/role.rs)、2026-10-09 に確認。[公式の subagents のページ](https://learn.chatgpt.com/docs/agent-configuration/subagents)も、役の TOML の `sandbox_mode` などは親を上書きしないと書いている（2026-10-19 に確認））。効くキーの外は `tests/test_install.py` の `CodexAgentKeysTest` が落とす。書き換えないことは役の指示で頼んでいるだけである。
-
-**read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で `git add` が通った）。対話で「常に許可」した `git commit`・`git push` などがそこに溜まり、サブエージェントの read-only も抜ける。効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことはしない（対話の使い勝手を落とし、全プロジェクトに効くため）。
-
-## 採らないと決めた機構
-
-### コマンドを塞ぐフック
-
-`--no-verify` を弾くフックは、元は 27 行だった。「`bash -c` 経由なら抜ける」「`eval` なら抜ける」を塞ぐうちに 669 行のシェルパーサになり、回帰テストが 232 件まで膨らんで廃止した。**シェル構文は実質無限なので、この方向に終端がない。**実際に危険だったバグは全部、その複雑さ自体が原因だった。ここでコマンドを書くのはエージェントであって、フックを騙そうとする攻撃者ではない。
-
-置かない:
-
-- 開かれた面（シェル構文、任意入力）を**塞ぐ**もの
-- 実害の証拠が無いのに機構で促すだけのもの
-
-置いてよい:
-
-- 判定対象が有限で、**塞がずに情報を足すだけ**のもの
-- 過剰マッチが無害で、過小マッチが現状維持へ戻るだけのもの
-- 決定的・短く・fail-open で、プローブを伴うもの
-
-### パッケージの実行の確認（prefix_rule）
-
-2026-09-26 に `npx`・`bunx`・`bun x` を `prefix_rule` で `prompt` にしたが、2026-09-27 に消した。グローバルの設定は全リポジトリに効き、使うたびに確認が出て邪魔なだけだった。`codex exec` は承認を求めないので、当たると確認ではなく拒否になっていた。パッケージの来歴の確認は、`AGENTS.md`「セキュリティ」の「新しく足す依存は install 前に来歴を確かめる」が持つ。
-
-### 規範を Claude と共有する
-
-2026-09-22 に Claude と Codex の規範を 1 本の共有コアにし、2026-09-23 にホスト別の 2 本へ分けた。Claude は `paths` 付きの rule で条件ロードでき、Codex はできないので、載せ方が違う。2026-10-18 に設定集そのものを分けた（Claude は dev-claude）。同じ規範を両方に書いているが、突き合わせる検査は置かない。
-
-## 会社の PC 用の設定集から取り込んだもの
-
-code-comments・review-triage・root-cause・writing-quality・grill・prompt-lint・session-search・session-report の skill と design-challenger の agent は、会社の PC 用の Codex の設定集（dev-com）から写して個人用に直した。dev-com は 2026-12-19 に消したので、今はここが編集元になる。
-
-取り込まないと決めたもの: ADO の業務の skill（ado、sprint-report、work-item-ready、pr-evidence-pack、pr-review-assist、ci-failure-triage、pipeline-change-check、incident-report）、prompt-regression と python-change-check（要るプロジェクトが出たら）、change-risk-reviewer と incident-evidence-analyst（重なるレビューが無いか、障害のログを読む用事が出たら）、利用状況のフックと、モデルと effort の案内（個人ではそのときの既定の良いモデルを使う）。
+| 症状 | すること |
+|---|---|
+| `install.py` が「編集されている」と言って止まる | `~/.codex/agents/` 側の編集をこのリポジトリへ移す。捨ててよければ `--force` を付ける |
+| commit できない | 出ているテストの失敗を直し、`git add` し直す（`git add` 済みの内容を検査している）。手で流すなら `python3 tests/test_install.py` と `python3 tests/test_scripts.py` |
+| 手元で通ったのに CI で落ちる | `tests/` の 4 本を `python3.14` で直接流す。会話の検索とレポートのテストと、git hook のテストは、commit の前には流れない |
+| clone を別の場所へ移した | `git config --unset core.hooksPath` の後に `install.py` を流す |
+| 会社のツールが `core.hooksPath` を使っている PC | hook は入らない。`git pull` の後に `install.py --deploy-only` を流す |
+| 配る前の設定を使いたい | `~/.dev-codex-backup/<日時>/` にある。同じ場所へ戻すと次に配るときにまた退避されるか止まるので、要る中身をこのリポジトリへ写す。溜まったら手で消す |
