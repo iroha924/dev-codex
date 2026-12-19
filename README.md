@@ -78,7 +78,6 @@ tests/             install.py・規範・スクリプトの検査
 | `prompt-lint` | プロンプトのファイル（md / txt / json / jsonl）を直した後の機械の検査 |
 | `session-search` | 過去の Codex の会話の中身を聞かれたとき |
 | `session-report` | 1 つの会話（と 1 週間分）のレポートを HTML にするとき |
-| `deep-latest` | 実行したリポジトリの Codex の設定を、前回以降の公式アップデート（changelog・OpenAI のニュース・Codex CLI のリリース）と突き合わせるとき。`$deep-latest` と名前で呼んだときだけ動く。記録は `~/.codex/deep-latest/<名前>-<hash>.json` にリポジトリごとに持ち、全体の突き合わせを終えた記録が無いリポジトリでは全体を見る |
 
 テストは `python3 tests/test_install.py` と `python3 tests/test_scripts.py` を commit の前に hook が流し、`tests/test_session_search.py` と `tests/test_session_report.py` は時間がかかるので CI でだけ流す（手元では `python3.14` で流す）。
 
@@ -142,7 +141,5 @@ writable_roots = ["/Users/<ユーザー名>/.local/share/dev-codex"]
 ## 会社の PC 用の設定集から取り込んだもの
 
 code-comments・review-triage・root-cause・writing-quality・grill・prompt-lint・session-search・session-report の skill と design-challenger の agent は、会社の PC 用の Codex の設定集（dev-com）から写して個人用に直した。dev-com は 2026-12-19 に消したので、今はここが編集元になる。
-
-`skills/deep-latest/` のスクリプトは dev-claude の `claude/skills/deep-latest/scripts/fetch_updates.py`（Claude 用）から、ソースを Codex の 3 本に、記録先を `~/.codex/deep-latest/` に、既定のホストを `codex` に変え、使わない Atom と sitemap の読み取りを消して作った。テスト（`tests/test_scripts.py` の deep-latest の分）も dev-claude から写した。
 
 取り込まないと決めたもの: ADO の業務の skill（ado、sprint-report、work-item-ready、pr-evidence-pack、pr-review-assist、ci-failure-triage、pipeline-change-check、incident-report）、prompt-regression と python-change-check（要るプロジェクトが出たら）、change-risk-reviewer と incident-evidence-analyst（重なるレビューが無いか、障害のログを読む用事が出たら）、利用状況のフックと、モデルと effort の案内（個人ではそのときの既定の良いモデルを使う）。
