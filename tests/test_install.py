@@ -573,8 +573,10 @@ CODEX_MAX_BYTES = 10825
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # 相対リンク。`[x](path "title")` のタイトルと、囲みの <> を取り除く。
 RELATIVE_LINK = re.compile(r"\[[^\]]*\]\(\s*<?(?!https?:|mailto:|#)([^)>\s]+)")
-# 規範どうしの参照。`<file>「<節名>」`。
-SECTION_REF = re.compile(r"`?(AGENTS\.md|README\.md)`?[ \t]{0,4}(?:の[ \t]{0,4})?「([^」]{2,40})」")
+# 規範どうしの参照。`<file>「<節名>」`。README は拡張子を省いた形でも書かれる。
+SECTION_REF = re.compile(
+    r"`?(AGENTS\.md|README(?:\.md)?|docs/decisions\.md)`?[ \t]{0,4}(?:の[ \t]{0,4})?「([^」]{2,40})」"
+)
 HEADING = re.compile(r"^#{1,4}\s+(.+?)\s*$", re.MULTILINE)
 
 
@@ -637,7 +639,7 @@ UNCOMMON_TERMS = {
     # 単体の「語」（2026-09-28、持ち主の指示: 検索語ではなく検索ワード）
     r"(?<![本英単言用逐敬物主述類熟国母約])語(?![彙調り尾句学])": "ワード / 言葉 / 単語",
 }
-# 会社の PC 用の設定集から写したもの（README「会社の PC 用の設定集から取り込んだもの」）。
+# 会社の PC 用の設定集から写したもの（docs/decisions.md「会社の PC 用の設定集から取り込まなかったもの」）。
 # 言い換えずに写した文章なので、言葉と版の番号の検査を当てない。
 IMPORTED = (
     "evals/",
@@ -795,7 +797,8 @@ class ReferenceTest(unittest.TestCase):
                 )
 
     def test_section_references_resolve(self) -> None:
-        known = {name: headings_of(install.REPO / name) for name in ("AGENTS.md", "README.md")}
+        known = {name: headings_of(install.REPO / name) for name in ("AGENTS.md", "README.md", "docs/decisions.md")}
+        known["README"] = known["README.md"]
         for path in referring_files():
             for i, line in enumerate(path.read_text().splitlines(), 1):
                 for target, section in SECTION_REF.findall(line):
@@ -804,6 +807,28 @@ class ReferenceTest(unittest.TestCase):
                         known[target],
                         f"{path.relative_to(install.REPO)}:{i} {target} に無い節を指している: 「{section}」",
                     )
+
+
+# README は入れ方・何があるか・いつ動くか・更新の仕方だけを書く。判断の理由や実測は docs/decisions.md へ置く。
+README_MAX_LINES = 150
+
+
+class ReadmeTest(unittest.TestCase):
+    """README が短いまま、配るものを全部載せていること。"""
+
+    def test_stays_short(self) -> None:
+        lines = len((install.REPO / "README.md").read_text().splitlines())
+        self.assertLessEqual(
+            lines, README_MAX_LINES, f"README が {lines} 行。理由や実測は docs/decisions.md へ置く"
+        )
+
+    def test_lists_every_skill_and_agent(self) -> None:
+        text = (install.REPO / "README.md").read_text()
+        names = [p.parent.name for p in (install.REPO / "skills").glob("*/SKILL.md")]
+        names += [p.stem for p in (install.REPO / "agents").glob("*.toml")]
+        self.assertTrue(names)
+        missing = sorted(n for n in names if not re.search(rf"^\| `{re.escape(n)}` \|", text, re.MULTILINE))
+        self.assertFalse(missing, f"README の表に無い: {missing}")
 
 
 if __name__ == "__main__":
