@@ -2,7 +2,7 @@
 
 個人の Codex のグローバル設定（規範・skill・custom agent）の編集元。`~/.codex` と `~/.agents/skills` から参照させる。
 
-Claude Code の設定は dev-claude、会社の PC の Codex の設定は dev-com にある。3 つは互いを参照せず、それぞれ単独で入れられる。共通の skill も、それぞれのリポジトリに別のファイルとして持つ（Codex を使わない PC もあるため）。
+Claude Code の設定は dev-claude にある。2 つは互いを参照せず、それぞれ単独で入れられる。共通の skill も、それぞれのリポジトリに別のファイルとして持つ（Codex を使わない PC もあるため）。
 
 ## セットアップ
 
@@ -139,29 +139,10 @@ writable_roots = ["/Users/<ユーザー名>/.local/share/dev-codex"]
 
 2026-09-22 に Claude と Codex の規範を 1 本の共有コアにし、2026-09-23 にホスト別の 2 本へ分けた。Claude は `paths` 付きの rule で条件ロードでき、Codex はできないので、載せ方が違う。2026-10-18 に設定集そのものを分けた（Claude は dev-claude）。同じ規範を両方に書いているが、突き合わせる検査は置かない。
 
-## dev-com から取り込んだもの
+## 会社の PC 用の設定集から取り込んだもの
 
-dev-com（会社の PC の Codex の設定集）で直したものを、ここへ選んで取り込む。dev-com が変わったら、表の「確かめた commit」からの差分を見て、取り込むか、見送る理由を書いてから commit を進める。
+code-comments・review-triage・root-cause・writing-quality・grill・prompt-lint・session-search・session-report の skill と design-challenger の agent は、会社の PC 用の Codex の設定集（dev-com）から写して個人用に直した。dev-com は 2026-12-19 に消したので、今はここが編集元になる。
 
-```bash
-git -C ~/Projects/dev-com diff <確かめた commit>..main -- <dev-com のパス>
-```
-
-| ここのパス | dev-com のパス | 確かめた commit | 個人用に変えたところ |
-| --- | --- | --- | --- |
-| `skills/code-comments/` | `skills/code-comments/` | 6d030b1 | 推奨の設定を外した。プロンプトのファイルの除外を外した |
-| `skills/review-triage/` | `skills/review-triage/` | 6d030b1 | ADO のスレッドを GitHub の PR に、Work Item を issue にした。推奨の設定を外した |
-| `skills/root-cause/` | `skills/root-cause/` | 6d030b1 | PowerShell の判定を bash に、Windows の注意を外した。推奨の設定を外した |
-| `skills/writing-quality/` | `skills/writing-quality/` | 6d030b1 | ADO・Teams・Work Item・手順書を GitHub・Slack・issue・リリースノートに戻した。PR を作る例外（Go を出した依頼）を残した。`evals/` はこちらにだけある |
-| `skills/grill/` | `skills/grill/` | de23b0b | Work Item を issue にした。推奨の設定と `reasoning_effort` を外した。戻しにくい領域の計画では自動で起動する（dev-com は手動のまま） |
-| `agents/design-challenger.toml` | `agents/design-challenger.toml` | 6d030b1 | ADO と社内の固有名の扱いを外した |
-| `skills/prompt-lint/` | `skills/prompt-lint/` | 6d030b1 | 起動を bash に、prompt-regression への案内を外した。推奨の設定を外した |
-| `skills/session-search/` | `skills/session-search/` | 6d030b1 | 圧縮された記録を読む（`read_rollout_bytes`、`zstd_available`、読み直しの条件）。setup を 3.14 に（エラーとヘルプも）。読み取り専用の接続のパスを `as_uri` で URI にした（`#` や `?` を含むパス）。保存先と環境変数を `dev-codex` に |
-| `skills/session-report/` | `skills/session-report/` | 6d030b1 | 文言と既定の保存先。推奨の設定を外した。週で report の sources を元の会話と照合する（記録が変わった・記録を確かめられない）。GitHub の PR・Issue を repo 付きの成果物にし、gh の操作を分類する（EXTRACT_VERSION 2）。週は期間に持ち主が発言した会話を選び、追記の項目と成果物を期間に出たものに絞る |
-| `evals/session-search/`、`evals/session-report/` | 同じ | 6d030b1 | 名前を `dev-codex` に |
-| `tests/test_session_search.py`、`tests/test_session_report.py` | 同じ | 6d030b1 | 圧縮された記録のテストを足した。上の変更のテストを足した |
-| `tests/test_scripts.py` | `tests/test_scripts.py` | 6d030b1 | prompt-lint の分だけ |
-
-`skills/deep-latest/` だけは向きが逆で、ここが元になる。スクリプトは dev-claude の `claude/skills/deep-latest/scripts/fetch_updates.py`（Claude 用）から、ソースを Codex の 3 本に、記録先を `~/.codex/deep-latest/` に、既定のホストを `codex` に変え、使わない Atom と sitemap の読み取りを消して作った。テスト（`tests/test_scripts.py` の deep-latest の分）も dev-claude から写した。dev-com へは `scripts/fetch_updates.py` とテストをそのまま写し、SKILL.md だけを会社向けに変える。ここで直したら dev-com にも写す。
+`skills/deep-latest/` のスクリプトは dev-claude の `claude/skills/deep-latest/scripts/fetch_updates.py`（Claude 用）から、ソースを Codex の 3 本に、記録先を `~/.codex/deep-latest/` に、既定のホストを `codex` に変え、使わない Atom と sitemap の読み取りを消して作った。テスト（`tests/test_scripts.py` の deep-latest の分）も dev-claude から写した。
 
 取り込まないと決めたもの: ADO の業務の skill（ado、sprint-report、work-item-ready、pr-evidence-pack、pr-review-assist、ci-failure-triage、pipeline-change-check、incident-report）、prompt-regression と python-change-check（要るプロジェクトが出たら）、change-risk-reviewer と incident-evidence-analyst（重なるレビューが無いか、障害のログを読む用事が出たら）、利用状況のフックと、モデルと effort の案内（個人ではそのときの既定の良いモデルを使う）。
