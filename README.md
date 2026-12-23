@@ -29,6 +29,8 @@ web_search = "live"
 
 既定のままだと、現行のドキュメントを取りに行かない。live には情報が外へ出るリスクがあり、承知のうえで使っている（[docs/decisions.md](docs/decisions.md) の「Web 検索を live にする」）。
 
+`model` と `model_reasoning_effort` の行があれば消す。残っていると、既定のモデルが変わっても古いモデルのまま動く（[docs/decisions.md](docs/decisions.md) の「モデルと effort を書かない」）。
+
 ## 設定を変える
 
 **編集するのはこのリポジトリの中のファイル。**main へは PR で入れる。
