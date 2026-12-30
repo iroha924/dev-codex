@@ -29,6 +29,12 @@ Codex のフックで、コマンドを塞ぐものは置かない。このリ�
 
 **承知している穴:** `~/.codex/rules/*.rules` の allow に当たるコマンドは、read-only のサンドボックスの外で走る（2026-09-27 に実測: `codex exec -s read-only` で `git add` が通った）。対話で「常に許可」した `git commit` や `git push` がそこに溜まり、サブエージェントの read-only も抜ける。**効いてほしくない allow は、各 PC で `~/.codex/rules/default.rules` から消す。**
 
+## コマンドの自動承認レビュー
+
+対象の `workspace-write` セッションでは、自動承認レビューを既定のまま使う。各 PC に `approvals_reviewer` は配らない。明示した設定や管理ポリシーがあればそちらに従う（[公式の変更履歴](https://learn.chatgpt.com/docs/changelog)、2026-12-31 確認）。
+
+サンドボックスの外でコマンドを実行するたびに人が確認する負担を減らすため。自動レビューが実行を許可しても、方針の Go、PR の最終レビュー、外部への投稿前に必要な承認は引き続き人が行う。判断の範囲は [AGENTS.md](../AGENTS.md) に従う。
+
 ## Web 検索を live にする
 
 各 PC の `config.toml` に `web_search = "live"` を入れる。

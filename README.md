@@ -31,6 +31,8 @@ web_search = "live"
 
 `model` と `model_reasoning_effort` の行があれば消す。残っていると、既定のモデルが変わっても古いモデルのまま動く（[docs/decisions.md](docs/decisions.md) の「モデルと effort を書かない」）。
 
+対象の `workspace-write` セッションでは [コマンドの自動承認レビュー](docs/decisions.md) を使う。`approvals_reviewer` の追記は不要。
+
 ## 設定を変える
 
 **編集するのはこのリポジトリの中のファイル。**main へは PR で入れる。
