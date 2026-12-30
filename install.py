@@ -253,7 +253,13 @@ def deploy(force: bool) -> None:
     print(f"リンク先: {REPO}")
     AGENTS_SKILL_DST.mkdir(parents=True, exist_ok=True)
     for skill in sorted(p for p in (REPO / "skills").iterdir() if p.is_dir()):
-        link(skill, AGENTS_SKILL_DST / skill.name)
+        dest = AGENTS_SKILL_DST / skill.name
+        if (skill / "SKILL.md").is_file():
+            link(skill, dest)
+        elif dest.is_symlink() and dest.readlink() == skill:
+            # __pycache__ が残ると、削除したスキルのリンクも切れない。
+            dest.unlink()
+            print(f"  削除 : {rel(dest)} (SKILL.md が存在しない)")
 
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
