@@ -144,7 +144,7 @@ def run_one(args, mode, q, wrapper, schema_path):
         if isinstance(done, dict) and done.get("condition") == condition:
             return done
     cmd = ["codex", "exec", "--ephemeral", "--json", "--skip-git-repo-check", "-C", run_dir,
-           "-s", "workspace-write", "-m", args.model, "-c", "model_reasoning_effort=%s" % args.effort,
+           "-s", "workspace-write", "-m", args.model, "--effort", args.effort,
            "-c", "sandbox_workspace_write.writable_roots=[%s]" % json.dumps(os.path.dirname(args.db)),
            "-c", "mcp_servers.node_repl.enabled=false", "-c", "mcp_servers.computer-use.enabled=false",
            "--output-schema", schema_path, "-o", os.path.join(run_dir, "answer.json"), "-"]

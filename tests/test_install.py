@@ -499,8 +499,30 @@ class DeployTest(unittest.TestCase):
         for role in install.CODEX_AGENT_SRC.glob("*.toml"):
             deployed = home / ".codex" / "agents" / role.name
             self.assertTrue(deployed.is_file() and not deployed.is_symlink(), deployed)
-        for skill in (p for p in (install.REPO / "skills").iterdir() if p.is_dir()):
+        for skill in (p.parent for p in (install.REPO / "skills").glob("*/SKILL.md")):
             self.assertEqual((home / ".agents" / "skills" / skill.name).readlink(), skill)
+
+    def test_skill_cache_does_not_keep_a_removed_skill_installed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            repo = Path(directory) / "repo"
+            install.CODEX_DST.mkdir(parents=True)
+            repo.mkdir()
+            (repo / "AGENTS.md").touch()
+            external = Path(directory) / "other"
+            external.mkdir()
+            skills = repo / "skills"
+            dest = install.AGENTS_SKILL_DST
+            dest.mkdir(parents=True)
+            for name in ("old", "fresh", "external"):
+                (skills / name / "__pycache__").mkdir(parents=True)
+            (dest / "old").symlink_to(skills / "old")
+            (dest / "external").symlink_to(external)
+            with patch.object(install, "REPO", repo):
+                install.deploy(force=False)
+            self.assertFalse((dest / "old").is_symlink())
+            self.assertFalse((dest / "fresh").is_symlink())
+            self.assertEqual((dest / "external").readlink(), external)
+            self.assertTrue((skills / "old/__pycache__").is_dir())
 
     def test_deploys_only_the_codex_side(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

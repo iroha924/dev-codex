@@ -2461,7 +2461,7 @@ class NineteenthReviewTest(_Base):
         saved = ae.subprocess.run
 
         def fake_run(cmd, **kw):
-            runs.append(1)
+            runs.append(cmd)
             with open(cmd[cmd.index("-o") + 1], "w", encoding="utf-8") as f:
                 json.dump({"found": True, "thread_id": T1, "answer": "a", "quote": "q"}, f)
             return Done()
@@ -2479,6 +2479,10 @@ class NineteenthReviewTest(_Base):
         finally:
             ae.subprocess.run = saved
         self.assertEqual(len(runs), 3)  # 中身と制限時間が変わった 3 回だけ流し、同じ条件の 4 回目は使い回す
+        for cmd in runs:
+            self.assertIn("--effort", cmd)
+            self.assertEqual(cmd[cmd.index("--effort") + 1], "low")
+            self.assertFalse(any(arg.startswith("model_reasoning_effort=") for arg in cmd))
 
 
 class TwentiethReviewTest(_Base):
