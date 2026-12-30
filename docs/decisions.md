@@ -24,16 +24,30 @@ Codex のフックで、コマンドを塞ぐものは置かない。このリ�
 
 `~/.codex/rules` は、このリポジトリから配らない。
 
-- **`prompt`（確認）を置かない。**`npx`・`bunx`・`bun x` に置いたが、翌日に消した（2026-09-27）。全リポジトリで使うたびに確認が出て、邪魔なだけだった。`codex exec` は承認を求めないので、確認ではなく拒否になっていた。パッケージの来歴の確認は `AGENTS.md`「セキュリティ」が持つ
+- **`prompt`（確認）を置かない。**`npx`・`bunx`・`bun x` に置いたが、翌日に消した（2026-09-27）。全リポジトリで使うたびに確認が出て、邪魔なだけだった。当時の `codex exec` は承認を求めず、確認ではなく拒否になっていた。パッケージの来歴の確認は `AGENTS.md`「セキュリティ」が持つ
 - **`forbidden`（禁止）も置かない。**対話の使い勝手が落ち、全プロジェクトに効くため
 
-**承知している穴:** `~/.codex/rules/*.rules` の allow に当たるコマンドは、read-only のサンドボックスの外で走る（2026-09-27 に実測: `codex exec -s read-only` で `git add` が通った）。対話で「常に許可」した `git commit` や `git push` がそこに溜まり、サブエージェントの read-only も抜ける。**効いてほしくない allow は、各 PC で `~/.codex/rules/default.rules` から消す。**
+**承知している穴:** `~/.codex/rules/*.rules` の allow に当たるコマンドは、read-only のサンドボックスの外で走る（2026-09-27 に実測: `codex exec -s read-only` で `git add` が通った）。対話で「常に許可」した `git commit` や `git push` がそこに溜まり、サブエージェントの read-only も抜ける。許可済みのコマンドは、下の自動承認レビューにも原則回らない。**効いてほしくない allow は、各 PC で `~/.codex/rules/default.rules` から消す。**
 
 ## コマンドの自動承認レビュー
 
-対象の `workspace-write` セッションでは、自動承認レビューを既定のまま使う。各 PC に `approvals_reviewer` は配らない。明示した設定や管理ポリシーがあればそちらに従う（[公式の変更履歴](https://learn.chatgpt.com/docs/changelog)、2026-12-31 確認）。
+`workspace-write` のセッションでは、自動承認レビューを既定のまま使う。各 PC に `approvals_reviewer` は配らない。明示した設定や管理ポリシーがあればそちらに従う。
+
+**根拠（2026-12-31 に確認）:** [公式の変更履歴](https://learn.chatgpt.com/docs/changelog)は自動レビューが既定と書き、[Auto-review のページ](https://learn.chatgpt.com/docs/sandboxing/auto-review)は CLI の既定を人の確認と書いていて、食い違う。手元の記録では、設定を書いていない対話の `workspace-write` はすべて自動レビューだった。`codex exec` も `workspace-write` なら自動レビューに回る。
 
 サンドボックスの外でコマンドを実行するたびに人が確認する負担を減らすため。自動レビューが実行を許可しても、方針の Go、PR の最終レビュー、外部への投稿前に必要な承認は引き続き人が行う。判断の範囲は [AGENTS.md](../AGENTS.md) に従う。
+
+見直すのは、既定が人の確認に戻って負担が増えたときか、自動レビューが通した操作で実害が出たとき。
+
+会話検索の評価（`evals/session-search/agent_eval.py`）では使わない。サンドボックスの外の操作が通ると、方式の差を測れないため。
+
+## スキルの説明文を一覧に載せる
+
+各 PC の `config.toml` の `[features]` に `omit_skill_descriptions = false` を入れる（2026-12-31）。
+
+**理由:** 既定では、最初に渡るスキルの一覧が名前と場所だけになる（[公式](https://learn.chatgpt.com/docs/build-skills)。手元の一覧でも確認）。ここのスキルは、使う場面と使わない場面を説明文に書いている。スキルの名前を変える案と、`AGENTS.md` に使う場面を並べる案は採らない。前者は `$名前` の呼び方が変わり、後者は同じ説明を 2 か所で持つことになる。
+
+一覧は約 1,500 文字から約 9,000 文字に増える。見直すのは、説明文につられて関係ないスキルが動くようになったとき。
 
 ## Web 検索を live にする
 

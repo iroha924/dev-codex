@@ -363,7 +363,7 @@ class CodexAgentDeploymentTest(unittest.TestCase):
 # ロールのメタデータ（agent-roles の agent_role_config.rs）。sandbox_mode・web_search・
 # mcp_servers は読み込めても子に効かず、子は親の sandbox と設定を継ぐ（公式の subagents
 # ページも同じことを書いている。2026-10-19 に確認）。features と skills は
-# 無効化の向きにだけ効く。Codex の新しいリリースが出たら role.rs を見直す（cli.md）。
+# 無効化の向きにだけ効く。Codex の新しいリリースが出たら role.rs を見直す。
 CODEX_ROLE_KEYS = {
     "name",
     "description",
@@ -589,8 +589,8 @@ INVARIANTS = (
 # 2026-10-18 に、戻しにくい領域の変更は Go の前に grill で詰める、を足した。skill の説明文だけだと、
 # Codex が関係すると判断しなければ読まれないため（持ち主の判断）。
 # 一時データは作成時から所有するセッションを区別し、別セッションを巻き込む削除を防ぐ必要がある。
-CODEX_MAX_LINES = 97
-CODEX_MAX_BYTES = 10825
+CODEX_MAX_LINES = 93
+CODEX_MAX_BYTES = 10296
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # 相対リンク。`[x](path "title")` のタイトルと、囲みの <> を取り除く。

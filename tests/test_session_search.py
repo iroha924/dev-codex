@@ -2476,13 +2476,23 @@ class NineteenthReviewTest(_Base):
                 args = Args()
                 args.out, args.plain, args.db, args.model, args.effort, args.timeout = out, plain, os.path.join(out, "x.sqlite"), "m", "low", timeout
                 ae.run_one(args, "grep", {"id": "q1", "question": "?", "gold": [T1]}, "wrapper", "schema.json")
+            self.assertEqual(len(runs), 3)  # 中身と制限時間が変わった 3 回だけ流し、同じ条件の 4 回目は使い回す
+            ae.ISOLATION = ae.ISOLATION[:-2]
+            ae.run_one(args, "grep", {"id": "q1", "question": "?", "gold": [T1]}, "wrapper", "schema.json")
+            self.assertEqual(len(runs), 4)  # 切り離し方が変われば、前の採点を使い回さない
+            runs.pop()
         finally:
             ae.subprocess.run = saved
-        self.assertEqual(len(runs), 3)  # 中身と制限時間が変わった 3 回だけ流し、同じ条件の 4 回目は使い回す
         for cmd in runs:
             self.assertIn("--effort", cmd)
             self.assertEqual(cmd[cmd.index("--effort") + 1], "low")
-            self.assertFalse(any(arg.startswith("model_reasoning_effort=") for arg in cmd))
+            self.assertNotIn("-c", cmd)
+            # 手元の MCP・フック・許可済みのコマンド・自動承認が混ざると、検索の方式の差を測れない
+            for flag in ("--ignore-user-config", "--ignore-rules"):
+                self.assertIn(flag, cmd)
+            for flag, value in (("--approvals-reviewer", "user"), ("--web-search", "disabled"), ("--disable", "apps"),
+                                ("--add-dir", out)):
+                self.assertEqual(cmd[cmd.index(flag) + 1], value)
 
 
 class TwentiethReviewTest(_Base):
