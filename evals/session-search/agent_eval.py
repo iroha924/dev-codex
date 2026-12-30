@@ -26,6 +26,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SCRIPT = os.path.join(ROOT, "skills", "session-search", "scripts", "session_search.py")
 SKILL = os.path.join(ROOT, "skills", "session-search", "SKILL.md")
 
+# 手元の設定（MCP・フック・許可済みのコマンド）と自動承認を切り離し、渡した道具だけで比べる
+ISOLATION = ["--ignore-user-config", "--ignore-rules", "--approvals-reviewer", "user", "--web-search", "disabled",
+             "--disable", "apps"]
+
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -88,11 +92,11 @@ def build_prompt(mode, q, wrapper, plain):
 
 
 def run_condition(args, mode, q, prompt):
-    """採点を使い回してよい条件（依頼文・正解・モデル・effort・索引・写し・専用の環境・検索の実装）の指紋。"""
+    """採点を使い回してよい条件（依頼文・正解・モデル・effort・切り離し方・索引・写し・専用の環境・検索の実装）の指紋。"""
     import hashlib
     h = hashlib.sha256()
     for part in (prompt, json.dumps(q.get("gold"), sort_keys=True), mode, args.model, args.effort, getattr(args, "codex_version", ""),
-                 args.timeout,
+                 args.timeout, ISOLATION,
                  os.path.abspath(args.db),
                  os.path.abspath(args.plain), os.path.abspath(getattr(args, "snapshot", "") or ""),
                  os.path.abspath(getattr(args, "data", "") or "")):
@@ -145,8 +149,7 @@ def run_one(args, mode, q, wrapper, schema_path):
             return done
     cmd = ["codex", "exec", "--ephemeral", "--json", "--skip-git-repo-check", "-C", run_dir,
            "-s", "workspace-write", "-m", args.model, "--effort", args.effort,
-           "-c", "sandbox_workspace_write.writable_roots=[%s]" % json.dumps(os.path.dirname(args.db)),
-           "-c", "mcp_servers.node_repl.enabled=false", "-c", "mcp_servers.computer-use.enabled=false",
+           "--add-dir", os.path.dirname(args.db), *ISOLATION,
            "--output-schema", schema_path, "-o", os.path.join(run_dir, "answer.json"), "-"]
     for name in ("answer.json", "result.json"):
         if os.path.exists(os.path.join(run_dir, name)):

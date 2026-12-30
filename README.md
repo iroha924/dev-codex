@@ -27,15 +27,24 @@ git clone https://github.com/iroha924/dev-codex.git ~/Projects/dev-codex
 web_search = "live"
 ```
 
-既定のままだと、現行のドキュメントを取りに行かない。live には情報が外へ出るリスクがあり、承知のうえで使っている（[docs/decisions.md](docs/decisions.md) の「Web 検索を live にする」）。
+`[features]` の表には次を足す（表が無ければ作る）。
+
+```toml
+[features]
+omit_skill_descriptions = false
+```
+
+`web_search` は、既定のままだと現行のドキュメントを取りに行かない。live には情報が外へ出るリスクがあり、承知のうえで使っている（[docs/decisions.md](docs/decisions.md) の「Web 検索を live にする」）。
+
+`omit_skill_descriptions` は、既定のままだとスキルの名前しか Codex に渡らず、下の表の「動くきっかけ」が伝わらない（[docs/decisions.md](docs/decisions.md) の「スキルの説明文を一覧に載せる」）。
 
 `model` と `model_reasoning_effort` の行があれば消す。残っていると、既定のモデルが変わっても古いモデルのまま動く（[docs/decisions.md](docs/decisions.md) の「モデルと effort を書かない」）。
 
-対象の `workspace-write` セッションでは [コマンドの自動承認レビュー](docs/decisions.md) を使う。`approvals_reviewer` の追記は不要。
+コマンドの承認は、既定の自動レビューに任せる。`approvals_reviewer` の追記は不要（[docs/decisions.md](docs/decisions.md) の「コマンドの自動承認レビュー」）。
 
 ## 設定を変える
 
-**編集するのはこのリポジトリの中のファイル。**main へは PR で入れる。
+**編集するのはこのリポジトリの中のファイル。**main へ直接 push もできるが、挙動を変えるものは PR で入れる。
 
 | 変えたもの | 反映されるとき |
 |---|---|
@@ -83,7 +92,7 @@ Codex が別の文脈で作業させる相手。ふだんは Codex が自分で�
 |---|---|---|
 | git hook `pre-commit` | このリポジトリで commit する前 | `tests/test_install.py` と `tests/test_scripts.py` を流す。**落ちると commit できない** |
 | git hook `post-commit` `post-merge` `post-rewrite` `post-checkout` | commit・merge・rebase・ブランチの切り替えの後 | `~/.codex` と `~/.agents/skills` へ配り直す |
-| CI（`.github/workflows/test.yml`） | PR と main への push | `pre-commit` と同じ 2 本に、会話の検索とレポートのテストを足して流す。通らないと merge できない |
+| CI（`.github/workflows/test.yml`） | PR と main への push | `pre-commit` と同じ 2 本に、会話の検索とレポートのテストを足して流す。**落ちていても merge や push は止まらない**ので、通ったことを見てから merge する |
 
 **Codex のフックは置いていない。**理由と、置いてよい条件は [docs/decisions.md](docs/decisions.md) の「フックを置く条件」。
 
