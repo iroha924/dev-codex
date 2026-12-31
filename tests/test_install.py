@@ -575,6 +575,7 @@ INVARIANTS = (
     "no-dynamic-exec",
     "approval-before-send",
     "scope-change-needs-go",
+    "no-permission-bypass",
     "edit-the-real-path",
     "temp-cleanup-needs-approval",
     "plain-terms",
