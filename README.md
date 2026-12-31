@@ -44,7 +44,7 @@ omit_skill_descriptions = false
 
 ## 設定を変える
 
-**編集するのはこのリポジトリの中のファイル。**main へ直接 push もできるが、挙動を変えるものは PR で入れる。
+**編集するのはこのリポジトリの中のファイル。**main は PR でしか変えられず、CI の `test` が通らないと merge できない。毎週月曜に、公式資料と突き合わせた変更の PR が届くことがある（[docs/decisions.md](docs/decisions.md) の「設定の点検は週に 1 回、クラウドで行う」）。
 
 | 変えたもの | 反映されるとき |
 |---|---|
@@ -92,7 +92,7 @@ Codex が別の文脈で作業させる相手。ふだんは Codex が自分で�
 |---|---|---|
 | git hook `pre-commit` | このリポジトリで commit する前 | `tests/test_install.py` と `tests/test_scripts.py` を流す。**落ちると commit できない** |
 | git hook `post-commit` `post-merge` `post-rewrite` `post-checkout` | commit・merge・rebase・ブランチの切り替えの後 | `~/.codex` と `~/.agents/skills` へ配り直す |
-| CI（`.github/workflows/test.yml`） | PR と main への push | `pre-commit` と同じ 2 本に、会話の検索とレポートのテストを足して流す。**落ちていても merge や push は止まらない**ので、通ったことを見てから merge する |
+| CI（`.github/workflows/test.yml`） | PR と main への push | `pre-commit` と同じ 2 本に、会話の検索とレポートのテストを足して流す。**落ちると merge できない** |
 
 **Codex のフックは置いていない。**理由と、置いてよい条件は [docs/decisions.md](docs/decisions.md) の「フックを置く条件」。
 
