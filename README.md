@@ -56,7 +56,7 @@ omit_skill_descriptions = false
 
 ## スキル
 
-会話の内容に合わせて Codex が自分で選ぶ。`$スキル名` と打って呼ぶこともできる。文章を書く・直す・レビューするスキルは、別のプラグイン kotoba にある。GitHub では公開していないので、使う PC ごとに手元のフォルダーから `codex plugin marketplace add` で登録する。
+会話の内容に合わせて Codex が自分で選ぶ。`$スキル名` と打って呼ぶこともできる。文章を書く・直す・レビューするスキルは、別のプラグイン kotoba にある。使う PC ごとに `codex plugin marketplace add iroha924/kotoba --ref main` と `codex plugin add kotoba@kotoba` で入れる。
 
 | スキル | できること | 動くきっかけ |
 |---|---|---|
